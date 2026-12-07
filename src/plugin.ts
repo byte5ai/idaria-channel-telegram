@@ -32,7 +32,7 @@ import {
   type ChannelHandle,
   type CoreApi,
 } from '@idaria/channel-sdk';
-import type { ChatAgentBundle } from '@idaria/orchestrator';
+import type { ChatAgentBundle } from '@idaria/channel-sdk';
 
 import type { TurnContextModule } from './kernel-types.js';
 import { accountLinksOf } from './accountLinks.js';

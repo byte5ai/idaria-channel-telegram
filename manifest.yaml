@@ -22,7 +22,9 @@ compat:
   # proactive send's speaker and disposer, RoutineTurnInput.conductorBinding.
   # 0.6.0 raises it to 1.82.0: the conversation provider implements `react`
   # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/idaria#2151).
-  core: ">=1.82.0 <2.0"
+  # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8); 1.120.0 is
+  # the first version on npm. (Earlier lower bound: 1.82.0.)
+  core: ">=1.120.0 <2.0"
   node: ">=20"
 
 lifecycle:

@@ -10,7 +10,7 @@
  *
  * Telegram is a plain-text channel. The text comes from the SDK's reference
  * renderer (`renderPlainAnswer`): a name line only where INV-4 asks for one,
- * colleagues' contributions as "Mira: ...", a `system` notice as its own text,
+ * only failure lines of colleagues (ADR 0379), a `system` notice as its own text,
  * cards as numbered text. Nothing else is attached: no buttons, no reactions,
  * no footers, no follow-up lists. The only declared decoration this channel
  * renders is the AI disclosure line, which already is part of `answer.text`

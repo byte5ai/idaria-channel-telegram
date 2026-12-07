@@ -82,7 +82,7 @@ describe('criterion 29 — a normal answer is plain text', () => {
     assert.deepEqual(texts(second), ['Ben: Zwei']);
   });
 
-  it('attributes a consultation to the consulted agent in plain text', async () => {
+  it('does not repeat a delivered consultation contribution (ADR 0379)', async () => {
     const h = harness();
     h.answers.push({
       text: 'Ich habe Ben gefragt.',
@@ -90,7 +90,18 @@ describe('criterion 29 — a normal answer is plain text', () => {
       contributions: [{ id: 'c1', speaker: speakerB, text: 'Das Budget ist 4.000 EUR.', status: 'delivered' }],
     });
     await h.bot.handleUpdate(privateText('Budget?'));
-    assert.deepEqual(texts(h), ['Ich habe Ben gefragt.\n\nBen: Das Budget ist 4.000 EUR.']);
+    assert.deepEqual(texts(h), ['Ich habe Ben gefragt.']);
+  });
+
+  it('shows the failure line of a consultation that did not work', async () => {
+    const h = harness();
+    h.answers.push({
+      text: 'Ich habe Ben gefragt.',
+      speaker: speakerA,
+      contributions: [{ id: 'c2', speaker: speakerB, text: 'Ben ist nicht erreichbar.', status: 'failed' }],
+    });
+    await h.bot.handleUpdate(privateText('Budget?'));
+    assert.deepEqual(texts(h), ['Ich habe Ben gefragt.\n\nBen ist nicht erreichbar.']);
   });
 
   it('renders a system notice as its own text, never under an agent name', async () => {

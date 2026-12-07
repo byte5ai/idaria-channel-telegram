@@ -42,6 +42,20 @@ if (!pkg.name || !pkg.version) {
   throw new Error('package.json: "name" and "version" are required');
 }
 
+// --- SDK version = compat.core floor (ADR 0405) ----------------------------
+const sdkVersion = pkg.devDependencies?.['@idaria/plugin-api'];
+if (!/^\d+\.\d+\.\d+$/.test(sdkVersion ?? '')) {
+  throw new Error(`package.json: devDependencies["@idaria/plugin-api"] must be an exact x.y.z version, got ${JSON.stringify(sdkVersion)}`);
+}
+const coreRange = readFileSync(join(pkgRoot, 'manifest.yaml'), 'utf8').match(/^compat:[ \t]*(?:#[^\r\n]*)?\r?\n(?:[ \t]*(?:#[^\r\n]*)?\r?\n|[ \t]+[^\r\n]*\r?\n)*?[ \t]+core:[ \t]*["']?([^"'\r\n]+)/m)?.[1];
+if (coreRange === undefined) throw new Error('manifest.yaml: compat.core not found (expected a `core:` line inside the top-level `compat:` block)');
+const floor = coreRange.match(/^>=\s*(\d+)\.(\d+)(?:\.(\d+))?(?:\s|$)/);
+if (!floor) throw new Error(`manifest.yaml: compat.core must start with ">=x.y.z", got ${JSON.stringify(coreRange)}`);
+const floorVersion = `${floor[1]}.${floor[2]}.${floor[3] ?? '0'}`;
+if (floorVersion !== sdkVersion) {
+  throw new Error(`SDK drift: the build uses @idaria/plugin-api ${sdkVersion}, but compat.core promises hosts from ${floorVersion}. Make them equal (ADR 0405 §8): raise both to use a newer API.`);
+}
+
 // --- 1) esbuild bundle -----------------------------------------------------
 // ESM banner so any bundled CJS dependency can still call require / __dirname
 // / __filename inside the ESM output.
@@ -108,11 +122,7 @@ for (const entry of INCLUDE) {
 }
 
 // package.json is staged, not copied: devDependencies are removed first.
-// Nothing installs them from a plugin ZIP, and this package's
-// `@idaria/channel-sdk` entry is a `file:../odoo-bot/middleware/...` path — the
-// published 0.2.0 artifact carries it today, which puts one machine's
-// directory layout into a publicly downloadable file and would break any host
-// that ran an install against it.
+// Nothing installs them from a plugin ZIP (ADR 0405 §7).
 const stagedPkg = { ...pkg };
 delete stagedPkg.devDependencies;
 writeFileSync(join(stageDir, 'package.json'), `${JSON.stringify(stagedPkg, null, 2)}\n`);

@@ -136,8 +136,9 @@ Plain text, like a colleague's message.
 - **Speaker:** a name line (`Mira: …`) only when several agents speak in the
   conversation or on the first answer after the speaker changed. With one agent
   there is none. The history is kept across restarts.
-- **Consultation:** a colleague's contribution is part of the message as
-  `Ben: …`.
+- **Consultation:** a colleague's delivered contribution is not repeated under
+  the answer; only the failure line appears if the consultation did not work
+  (ADR 0379).
 - **Notices** from the kernel (agent unavailable, selection confirmed) are plain
   system text, never under an agent's name.
 - **Questions with options** arrive as a numbered list. Reply with the number
@@ -281,15 +282,12 @@ unknown audience and fails closed.
 ## Build & install
 
 ```bash
-npm install
+npm ci
 npm run typecheck   # tsc --noEmit
 npm run build        # tsc && copy UI assets into dist/
 ```
 
-The `@idaria/*` peers (`plugin-api`, `channel-sdk`, `orchestrator`) are
-provided by the idaria host at runtime. For local typechecking,
-`tsconfig.json` maps them to a sibling `idaria` checkout (built `dist/`) — see
-`paths` in `tsconfig.json`.
+`npm ci` is the whole setup: `@idaria/plugin-api` and `@idaria/channel-sdk` come from npm, pinned exactly in `devDependencies`; no idaria checkout is needed. The `@idaria/plugin-api` version is also the lower bound of `compat.core` in `manifest.yaml`; packaging fails if they differ, so raise both together. At runtime the idaria host provides these packages.
 
 ## Manifest
 

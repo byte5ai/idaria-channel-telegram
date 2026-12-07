@@ -5,6 +5,7 @@
 - Build: `@idaria/plugin-api` and `@idaria/channel-sdk` from npm (exact devDependencies, ADR 0405); no idaria checkout needed. Packaging fails if the plugin-api version and the `compat.core` lower bound differ.
 - Rollout: `compat.core` is now `>=1.120.0 <2.0`, so the next release installs only on idaria core v0.271.1 or newer. idaria.byte5.net runs v0.267, so publish to the Hub only after its next deploy.
 - The `package.json` inside the ZIP carries no `devDependencies` (ADR 0405 §7).
+- Removed the peer dependency on `@idaria/orchestrator`: the plugin never imports it (it reaches the chat agent through the `chatAgent@^1` service, typed by `@idaria/channel-sdk`). ADR 0405 decision 2: an unused import of a kernel package is removed.
 
 ## 0.10.0
 

@@ -63,7 +63,6 @@ await build({
   external: [
     '@idaria/channel-telegram',
     '@idaria/channel-sdk',
-    '@idaria/orchestrator',
     '@idaria/plugin-api',
     // A real HTTP round-trip needs the real express (CJS; cannot be bundled into ESM).
     'express',

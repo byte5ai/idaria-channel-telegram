@@ -22,7 +22,6 @@
   },
   "peerDependencies": {
     "@idaria/channel-sdk": "*",
-    "@idaria/orchestrator": "*",
     "@idaria/plugin-api": "*",
     "express": "^5.0.0"
   },

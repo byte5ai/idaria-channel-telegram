@@ -93,6 +93,17 @@ describe('criterion 29 — a normal answer is plain text', () => {
     assert.deepEqual(texts(h), ['Ich habe Ben gefragt.']);
   });
 
+  it('shows the failure line of a consultation that did not work', async () => {
+    const h = harness();
+    h.answers.push({
+      text: 'Ich habe Ben gefragt.',
+      speaker: speakerA,
+      contributions: [{ id: 'c2', speaker: speakerB, text: 'Ben ist nicht erreichbar.', status: 'failed' }],
+    });
+    await h.bot.handleUpdate(privateText('Budget?'));
+    assert.deepEqual(texts(h), ['Ich habe Ben gefragt.\n\nBen ist nicht erreichbar.']);
+  });
+
   it('renders a system notice as its own text, never under an agent name', async () => {
     const h = harness();
     h.answers.push({ text: 'Ben', speaker: speakerB }); // Ben spoke before: a name line would be due

@@ -122,11 +122,7 @@ for (const entry of INCLUDE) {
 }
 
 // package.json is staged, not copied: devDependencies are removed first.
-// Nothing installs them from a plugin ZIP, and this package's
-// `@idaria/channel-sdk` entry is a `file:../odoo-bot/middleware/...` path — the
-// published 0.2.0 artifact carries it today, which puts one machine's
-// directory layout into a publicly downloadable file and would break any host
-// that ran an install against it.
+// Nothing installs them from a plugin ZIP (ADR 0405 §7).
 const stagedPkg = { ...pkg };
 delete stagedPkg.devDependencies;
 writeFileSync(join(stageDir, 'package.json'), `${JSON.stringify(stagedPkg, null, 2)}\n`);

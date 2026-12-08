@@ -35,7 +35,8 @@ the built `dist/`, so build first).
 - Identity: as exactly the bot `asChannelKey` (`tg:<botId>`) names, through
   `posterFor`; an unknown key is `not_permitted`, never another bot.
 - Failures are returned, never thrown: platform errors are `channel_error`
-  with Telegram's message; unparseable ids are `no_binding`; a chat the bot
+  with a fixed sentence from `src/platformErrorText.ts` (Telegram's description
+  goes to the log only, idaria ADR 0406); unparseable ids are `no_binding`; a chat the bot
   may not post to is `not_permitted`.
 - No extra Telegram permission is needed; outbound host stays
   `api.telegram.org`.

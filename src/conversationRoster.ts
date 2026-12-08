@@ -84,7 +84,7 @@ export class TelegramConversationRosterProvider implements ConversationRosterPro
       partial: status !== 'complete',
       status,
       readAt: snapshot.readAt ?? this.nowIso(),
-      ...(status === 'complete' ? {} : { statusDetail: STATUS_DETAIL[status] }),
+      ...(status === 'complete' ? {} : { statusCode: STATUS_CODE[status], statusDetail: STATUS_DETAIL[status] }),
     };
   }
 
@@ -108,6 +108,12 @@ export class TelegramConversationRosterProvider implements ConversationRosterPro
     return (this.deps.now?.() ?? new Date()).toISOString();
   }
 }
+
+/** ADR-0406: why a roster is not complete, as a stable code beside the sentence. */
+const STATUS_CODE: Readonly<Record<'partial' | 'unknown', string>> = {
+  partial: 'member_list_unverified',
+  unknown: 'member_list_unreadable',
+};
 
 const STATUS_DETAIL: Readonly<Record<'partial' | 'unknown', string>> = {
   partial:

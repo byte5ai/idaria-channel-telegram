@@ -63,6 +63,8 @@ import {
   supersedes,
   type TelegramPollStore,
 } from './telegramPolls.js';
+import { TelegramApiError } from './failureNotices.js';
+import { logPlatformError, platformErrorStatus, platformErrorText, type PlatformErrorCode } from './platformErrorText.js';
 
 export const TELEGRAM_SEND_CHANNEL_TYPE = 'telegram';
 
@@ -123,17 +125,32 @@ export function chatIdOfPrincipal(principalId: string): number | undefined {
   return match?.[1] ? Number(match[1]) : undefined;
 }
 
-/** Why a Bot API failure means the person or chat cannot be reached, as the SDK's code. */
+/**
+ * Why a Bot API failure means the person or chat cannot be reached, as the
+ * SDK's code and this plugin's sentence. Telegram's words are only matched
+ * here and logged, never passed on (ADR-0406).
+ */
 export function classifyPostError(err: unknown, isDirect: boolean): Unreachable {
   const message = err instanceof Error ? err.message : String(err);
   if (/code=403/.test(message)) {
-    if (/initiate|never started|start the bot/i.test(message)) return unreachable('app_not_installed', message);
-    return unreachable(isDirect ? 'blocked' : 'not_permitted', message);
+    if (/initiate|never started|start the bot/i.test(message)) return failed('app_not_installed', 'bot_not_started', err);
+    return isDirect ? failed('blocked', 'dm_blocked', err) : failed('not_permitted', 'post_forbidden', err);
   }
   if (/code=400/.test(message) && /chat not found|user not found/i.test(message)) {
-    return unreachable(isDirect ? 'user_not_found' : 'no_binding', message);
+    return failed(isDirect ? 'user_not_found' : 'no_binding', 'chat_unknown', err);
   }
-  return unreachable('channel_error', message);
+  return failed('channel_error', 'send_failed', err);
+}
+
+/** The HTTP status a Bot API refusal stands for (`error_code`), if there is one. */
+function botApiStatus(err: unknown): number | undefined {
+  return platformErrorStatus(err instanceof TelegramApiError ? { status: err.errorCode } : err);
+}
+
+/** A caught failure as an outcome, the original logged under the same code. */
+function failed(code: Unreachable['code'], reason: PlatformErrorCode, err: unknown): Unreachable {
+  logPlatformError(reason, 'send or reaction failed', err);
+  return unreachable(code, platformErrorText(reason, botApiStatus(err)));
 }
 
 /** The poster for `asChannelKey`, or why there is none. Never another bot. */
@@ -322,9 +339,8 @@ class TelegramPoster {
       });
       return { outcome: 'reacted' };
     } catch (err) {
-      // message gone, reaction not allowed in this chat, rate limit: the
-      // platform's own words, never thrown
-      return unreachable('channel_error', err instanceof Error ? err.message : String(err));
+      // message gone, reaction not allowed in this chat, rate limit: never thrown
+      return failed('channel_error', 'reaction_failed', err);
     }
   }
 }

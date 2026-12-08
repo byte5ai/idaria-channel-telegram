@@ -236,7 +236,7 @@ describe('reactions (spec 2043 §5.14): a thumbs-up instead of an echo', () => {
     assert.equal(r.api.reactions.length + inactive.api.reactions.length, 0);
   });
 
-  it('a reaction the chat does not allow, a deleted message, any Bot API failure: channel_error with the platform message, never thrown', async () => {
+  it('a reaction the chat does not allow, a deleted message, any Bot API failure: channel_error with a fixed sentence, never thrown', async () => {
     for (const failure of [
       'Telegram API setMessageReaction failed: Bad Request: REACTION_INVALID (code=400)',
       'Telegram API setMessageReaction failed: Bad Request: message to react not found (code=400)',
@@ -244,7 +244,11 @@ describe('reactions (spec 2043 §5.14): a thumbs-up instead of an echo', () => {
     ]) {
       const r = await rig({ failWith: failure });
       const out = await ack(r, String(GROUP), '5');
-      assert.deepEqual(out, { outcome: 'unreachable', code: 'channel_error', message: failure });
+      assert.deepEqual(out, {
+        outcome: 'unreachable',
+        code: 'channel_error',
+        message: 'Telegram did not accept the reaction. (code reaction_failed)',
+      });
     }
   });
 

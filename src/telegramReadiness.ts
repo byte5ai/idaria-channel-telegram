@@ -28,7 +28,9 @@
 import type { ChannelReadinessProvider, MeetingSourceProvider } from '@idaria/channel-sdk';
 import type { ChannelReadinessIssue, ChannelReadinessReport, SessionCapabilitySnapshot } from '@idaria/plugin-api';
 
+import { TelegramApiError } from './failureNotices.js';
 import type { PairingStore } from './pairingStore.js';
+import { logPlatformError, platformErrorText, type PlatformErrorCode } from './platformErrorText.js';
 import { TELEGRAM_CHANNEL_TYPE, type TelegramApiClient } from './telegramBot.js';
 import { parseChatId } from './telegramSend.js';
 
@@ -76,7 +78,7 @@ async function checkReadiness(
   try {
     isActivated = Boolean(await bot.pairingStore.getGroupActivation(chatId));
   } catch (err) {
-    return notReady('graph_error', `whether ${name} is activated in this group could not be read: ${errorMessage(err)}`);
+    return notReady('graph_error', failureText('activation_read_failed', chatId, err));
   }
   if (!isActivated) {
     return notReady(
@@ -89,11 +91,11 @@ async function checkReadiness(
   try {
     member = await bot.api.getChatMember({ chat_id: chatId, user_id: bot.botId });
   } catch (err) {
-    const message = errorMessage(err);
-    if (/chat not found|kicked|not a member/i.test(message)) {
-      return notReady('app_not_installed', `${name} is not a member of this group (${message})`);
+    // Telegram's words only pick the class; they are logged, not passed on.
+    if (/chat not found|kicked|not a member/i.test(errorMessage(err))) {
+      return notReady('app_not_installed', `${name}: ${failureText('not_a_member', chatId, err)}`);
     }
-    return notReady('graph_error', `Telegram did not say whether ${name} is in this group: ${message}`);
+    return notReady('graph_error', `${name}: ${failureText('membership_check_failed', chatId, err)}`);
   }
   const installed = PRESENT_STATUSES.has(member.status) && (member.status !== 'restricted' || member.is_member === true);
   if (!installed) return notReady('app_not_installed', `${name} is not a member of this group (status ${member.status})`);
@@ -106,7 +108,7 @@ async function checkReadiness(
       privacyOff = (await bot.api.getMe()).can_read_all_group_messages === true;
     } catch (err) {
       return {
-        ...notReady('graph_error', `Telegram did not say whether ${name} may read all group messages: ${errorMessage(err)}`),
+        ...notReady('graph_error', `${name}: ${failureText('privacy_check_failed', chatId, err)}`),
         installed: true,
         canPost,
       };
@@ -166,6 +168,12 @@ export function createTelegramMeetingSource(
       };
     },
   };
+}
+
+/** This plugin's sentence for a failed check; the original goes to the log under the same code (ADR-0406). */
+function failureText(code: PlatformErrorCode, chatId: number, err: unknown): string {
+  logPlatformError(code, `readiness check of chat ${String(chatId)}`, err);
+  return platformErrorText(code, err instanceof TelegramApiError ? err.errorCode : undefined);
 }
 
 function notReady(code: string, message: string): ChannelReadinessReport {

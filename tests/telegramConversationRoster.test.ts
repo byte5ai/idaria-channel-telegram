@@ -76,12 +76,14 @@ describe('TelegramConversationRosterProvider', () => {
     assert.equal(r?.status, 'partial');
     assert.equal(r?.partial, true);
     assert.match(r?.statusDetail ?? '', /administrators/);
+    assert.equal(r?.statusCode, 'member_list_unverified');
     assert.deepEqual(r?.participants.map((p) => p.userRef.id), ['1']);
   });
 
   it('is unknown when no member could be read', async () => {
     const r = await (await provider({ count: 'fail' })).getRoster(String(CHAT));
     assert.equal(r?.status, 'unknown');
+    assert.equal(r?.statusCode, 'member_list_unreadable');
     assert.equal(r?.partial, true);
     assert.deepEqual(r?.participants, []);
   });

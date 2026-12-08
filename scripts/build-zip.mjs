@@ -17,12 +17,11 @@
  *   same — one code path for every plugin kind.
  *
  * Steps:
+ *   0) clean build: empty dist/, then tsc and copy-ui-assets (a type error stops here)
  *   1) esbuild bundle  → dist/plugin.js
  *   2) verify the entry exists
  *   3) stage runtime artefacts into out/<id>-<version>-package/
  *   4) zip into out/<id>-<version>.zip
- *
- * Run `npm run typecheck` separately for the tsc gate.
  */
 
 import { spawnSync } from 'node:child_process';

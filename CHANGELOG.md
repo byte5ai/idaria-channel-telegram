@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
-- Failure texts the channel hands to the kernel (send and reaction outcomes, readiness) are now fixed English sentences with a code; Telegram's own description goes to the server log under the same code (idaria ADR 0406). A roster that is not complete also carries `statusCode` (builds against `@idaria/channel-sdk` 0.3.29; no new `compat.core` floor, an older kernel ignores the field). Suggested next version: 0.10.1.
+- Added: `permissions.memory.person_paths` names the direct binding `pairings/dm/{channel_user_id}.json` for the kernel's user purge (byte5ai/idaria ADR 0426, byte5ai/idaria#2681): erasing a person deletes their Telegram pairing. Not reached, by design: group member lists and polls (one file per chat, several people) and group activations; speaker history holds agent ids only.
+- Changed: `compat.core` and the exact `@idaria/plugin-api` devDependency move to 1.137.0 (core v0.305.0), the first that reads the declaration. This also carries the items below.
+
+- Failure texts the channel hands to the kernel (send and reaction outcomes, readiness) are now fixed English sentences with a code; Telegram's own description goes to the server log under the same code (idaria ADR 0406). A roster that is not complete also carries `statusCode` (builds against `@idaria/channel-sdk` 0.3.29; no new `compat.core` floor, an older kernel ignores the field).
 - Packaging: `npm run build` (which builds the ZIP) now runs `tsc` and the UI asset copy itself on an empty `dist/` (no `composite`, no build-info cache) and stops on type errors, so the ZIP can no longer miss a module or carry files of deleted sources (byte5ai/idaria-plugin-starter#15). `scripts.build` is just `node scripts/build-zip.mjs`, so nothing runs twice. No version bump.
 - Build: `@idaria/plugin-api` and `@idaria/channel-sdk` from npm (exact devDependencies, ADR 0405); no idaria checkout needed. Packaging fails if the plugin-api version and the `compat.core` lower bound differ.
 - Rollout: `compat.core` is now `>=1.120.0 <2.0`, so the next release installs only on idaria core v0.271.1 or newer. idaria.byte5.net runs v0.267, so publish to the Hub only after its next deploy.

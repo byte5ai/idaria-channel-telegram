@@ -15,7 +15,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc && node scripts/copy-ui-assets.mjs && node scripts/build-zip.mjs ",
+    "build": "node scripts/build-zip.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "clean": "rm -rf dist out .test-build *.tsbuildinfo"

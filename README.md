@@ -284,7 +284,7 @@ unknown audience and fails closed.
 ```bash
 npm ci
 npm run typecheck   # tsc --noEmit
-npm run build        # clean dist/, tsc, UI assets, bundle, ZIP → out/
+npm run build        # tsc && copy UI assets into dist/
 ```
 
 `npm ci` is the whole setup: `@idaria/plugin-api` and `@idaria/channel-sdk` come from npm, pinned exactly in `devDependencies`; no idaria checkout is needed. The `@idaria/plugin-api` version is also the lower bound of `compat.core` in `manifest.yaml`; packaging fails if they differ, so raise both together. At runtime the idaria host provides these packages.

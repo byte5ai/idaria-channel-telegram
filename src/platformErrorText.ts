@@ -1,7 +1,7 @@
 /**
  * What this channel reports UPWARD when a call to Telegram failed: to the kernel
- * as a send or reaction outcome, a roster's `statusDetail` / `statusCode` and a readiness issue, and to operators as (nothing else today)
- * (idaria ADR 0406).
+ * as a send or reaction outcome, a roster's `statusDetail` / `statusCode` and a
+ * readiness issue (idaria ADR 0406).
  *
  * Three rules hold for every text here:
  *
@@ -64,7 +64,6 @@ export function describeErrorForLog(err: unknown): string {
   const platformCode = record['errorCode'] ?? record['code'];
   if (typeof platformCode === 'string' || typeof platformCode === 'number') fields.push(`platformCode=${oneLine(String(platformCode))}`);
   fields.push(`message=${oneLine(err instanceof Error ? err.message : String(err))}`);
-  if (typeof record['platformDetail'] === 'string') fields.push(`detail=${oneLine(record['platformDetail'])}`);
   return fields.join(' ');
 }
 

@@ -94,9 +94,33 @@ describe('failure text (ADR 0406)', () => {
         assert.match(out.outcome === 'unreachable' ? out.message : '', new RegExp(`HTTP ${String(status)}, code [a-z_]+\\)$`));
         clean(out);
       }
-      assert.equal(lines.filter((l) => l.includes('MARKER')).length, 3);
+      const originals = lines.filter((l) => l.includes('MARKER'));
+      assert.equal(originals.length, 3);
+      // The log line is found by the code the caller got.
+      result.forEach((out, i) => {
+        const code = /code ([a-z_]+)\)$/.exec(out.outcome === 'unreachable' ? out.message : '')?.[1];
+        assert.ok(originals[i]?.startsWith(`[telegram] ${String(code)} `), originals[i]);
+      });
     });
   }
+
+  it('only a real HTTP status of an error_code reaches the sentence', async () => {
+    const api = recordingApi();
+    (api.client as unknown as { setMessageReaction: () => Promise<never> }).setMessageReaction = async () => {
+      throw new TelegramApiError('setMessageReaction', 'MARKER' as unknown as number, 'x');
+    };
+    const deps = {
+      emitter: new TelegramEmitter({ api: api.client, speakerHistory: new InMemorySpeakerHistoryStore() }),
+      api: api.client,
+      pairingStore: await activatedStore(),
+      dmPolicy: 'open' as const,
+      botKey: BOT_KEY,
+    };
+    const { result } = await logged(() =>
+      createTelegramConversationSend(() => deps).react!(String(GROUP), '5', 'acknowledge', { asChannelKey: BOT_KEY }),
+    );
+    assert.equal(result.outcome === 'unreachable' && result.message, platformErrorText('reaction_failed'));
+  });
 
   it('a readiness check that fails at any step reports no Bot API text', async () => {
     const fail = async (): Promise<never> => {

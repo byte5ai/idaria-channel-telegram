@@ -144,7 +144,7 @@ export function classifyPostError(err: unknown, isDirect: boolean): Unreachable 
 
 /** The HTTP status a Bot API refusal stands for (`error_code`), if there is one. */
 function botApiStatus(err: unknown): number | undefined {
-  return err instanceof TelegramApiError ? err.errorCode : platformErrorStatus(err);
+  return platformErrorStatus(err instanceof TelegramApiError ? { status: err.errorCode } : err);
 }
 
 /** A caught failure as an outcome, the original logged under the same code. */

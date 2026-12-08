@@ -30,7 +30,7 @@ import type { ChannelReadinessIssue, ChannelReadinessReport, SessionCapabilitySn
 
 import { TelegramApiError } from './failureNotices.js';
 import type { PairingStore } from './pairingStore.js';
-import { logPlatformError, platformErrorText, type PlatformErrorCode } from './platformErrorText.js';
+import { logPlatformError, platformErrorStatus, platformErrorText, type PlatformErrorCode } from './platformErrorText.js';
 import { TELEGRAM_CHANNEL_TYPE, type TelegramApiClient } from './telegramBot.js';
 import { parseChatId } from './telegramSend.js';
 
@@ -78,7 +78,7 @@ async function checkReadiness(
   try {
     isActivated = Boolean(await bot.pairingStore.getGroupActivation(chatId));
   } catch (err) {
-    return notReady('graph_error', failureText('activation_read_failed', chatId, err));
+    return notReady('graph_error', `${name}: ${failureText('activation_read_failed', chatId, err)}`);
   }
   if (!isActivated) {
     return notReady(
@@ -173,7 +173,7 @@ export function createTelegramMeetingSource(
 /** This plugin's sentence for a failed check; the original goes to the log under the same code (ADR-0406). */
 function failureText(code: PlatformErrorCode, chatId: number, err: unknown): string {
   logPlatformError(code, `readiness check of chat ${String(chatId)}`, err);
-  return platformErrorText(code, err instanceof TelegramApiError ? err.errorCode : undefined);
+  return platformErrorText(code, platformErrorStatus(err instanceof TelegramApiError ? { status: err.errorCode } : err));
 }
 
 function notReady(code: string, message: string): ChannelReadinessReport {

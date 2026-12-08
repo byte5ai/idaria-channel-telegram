@@ -3,7 +3,7 @@ schema_version: "1"
 identity:
   id: "@idaria/channel-telegram"
   name: "Telegram Channel"
-  version: "0.10.0"
+  version: "0.11.0"
   kind: "channel"
   domain: "channel.telegram"
   description: "Telegram als zweiter First-Class-Channel von idaria. Spricht die Telegram Bot API direkt (kein Drittanbieter-SDK), supports Webhook + Long-Polling-Fallback, Antworten als Klartext (Absender nur wo nötig, Beiträge anderer Agenten als \"Name: …\", Auswahl per Nummer statt Buttons), Agentenwahl per /agent, ehrlicher Gruppen-Roster (complete/partial/unknown), eigener Bot pro Agent möglich. Self-contained — keine `depends_on`-Beziehung. Validiert die @idaria/channel-sdk Contracts gegen ein Runtime ohne Bot-Framework."
@@ -23,8 +23,9 @@ compat:
   # 0.6.0 raises it to 1.82.0: the conversation provider implements `react`
   # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/idaria#2151).
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8); 1.120.0 is
-  # the first version on npm. (Earlier lower bound: 1.82.0.)
-  core: ">=1.120.0 <2.0"
+  # the first version on npm. (Earlier lower bound: 1.82.0.) 0.11.0 raises it
+  # to 1.137.0, the first that reads `memory.person_paths` (ADR 0426).
+  core: ">=1.137.0 <2.0"
   node: ">=20"
 
 lifecycle:
@@ -186,6 +187,11 @@ permissions:
     # through memoryStore@1: pairings, group members, speaker history, polls.
     # No other plugin may read or change it.
     trees: ["pairings"]
+    # ADR 0426: the per-person file the kernel's user purge deletes. A direct
+    # binding is named by the person's Telegram user id. Group members, polls
+    # and group activations are one file per chat with several people (or
+    # none), speaker history names agents only: not per-person, not listed.
+    person_paths: ["pairings/dm/{channel_user_id}.json"]
   graph:
     reads: []
     writes: []

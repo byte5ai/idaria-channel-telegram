@@ -26,7 +26,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { build } from 'esbuild';
@@ -55,6 +55,23 @@ const floorVersion = `${floor[1]}.${floor[2]}.${floor[3] ?? '0'}`;
 if (floorVersion !== sdkVersion) {
   throw new Error(`SDK drift: the build uses @idaria/plugin-api ${sdkVersion}, but compat.core promises hosts from ${floorVersion}. Make them equal (ADR 0405 §8): raise both to use a newer API.`);
 }
+
+// --- clean build (idaria-plugin-starter#15) -------------------------------
+// The ZIP must hold exactly what this run compiled. `tsc` never deletes
+// output, and a leftover *.tsbuildinfo makes it skip files it believes are
+// already emitted: the ZIP would miss a module (the plugin then fails to load
+// on the host) or carry files of deleted sources. So every run empties dist/,
+// drops the build-info files and runs the steps of `npm run build` before
+// anything is staged; a type error stops it. The ZIP of this version goes
+// first, so a failed run cannot leave the previous one looking current.
+const BUILD_STEPS = ['node_modules/typescript/bin/tsc', 'scripts/copy-ui-assets.mjs'];
+for (const step of BUILD_STEPS) assertBuildStepInstalled(step);
+rmSync(join(pkgRoot, 'out', `${pkg.name.replace(/^@/, '').replace(/\//g, '-')}-${pkg.version}.zip`), { force: true });
+rmSync(join(pkgRoot, 'dist'), { recursive: true, force: true });
+for (const file of readdirSync(pkgRoot)) {
+  if (file.endsWith('.tsbuildinfo')) rmSync(join(pkgRoot, file), { force: true });
+}
+for (const step of BUILD_STEPS) runBuildStep(step);
 
 // --- 1) esbuild bundle -----------------------------------------------------
 // ESM banner so any bundled CJS dependency can still call require / __dirname
@@ -191,4 +208,26 @@ function createZip({ zipPath, stageName, stageDir, cwd }) {
     `could not create ${zipPath} — no working zip tool. Tried: ${attempted.join(', ')}. ` +
       'Install `zip`, install 7-Zip (`7z`), or ensure PowerShell (Compress-Archive) is available.',
   );
+}
+
+/** Checked before anything is deleted, so a missing `npm ci` costs nothing. */
+function assertBuildStepInstalled(script) {
+  if (!existsSync(join(pkgRoot, script))) {
+    console.error(`✗ no ZIP built: ${script} not found — run \`npm ci\` first.`);
+    process.exit(1);
+  }
+}
+
+/**
+ * Run one build step (a Node script, relative to the package root) with this
+ * Node, without a shell. Exits instead of throwing: the step has printed its
+ * own errors, a stack trace would only bury them.
+ */
+function runBuildStep(script) {
+  const res = spawnSync(process.execPath, [join(pkgRoot, script)], { cwd: pkgRoot, stdio: 'inherit' });
+  if (res.status !== 0) {
+    const why = res.error?.message ?? (res.signal ? `signal ${res.signal}` : `exit ${res.status}`);
+    console.error(`✗ no ZIP built: ${script} failed (${why}) — fix the errors above.`);
+    process.exit(1);
+  }
 }

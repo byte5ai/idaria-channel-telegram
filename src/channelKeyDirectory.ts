@@ -12,7 +12,8 @@
  * §5.3) and needs no binding.
  */
 
-import type { ChannelKeyDirectory, ChannelKeyEntry } from '@idaria/channel-sdk';
+import type { ChannelDirectoryRegistry, ChannelKeyDirectory, ChannelKeyEntry } from '@idaria/channel-sdk';
+import { isPluginServiceRefusal } from '@idaria/plugin-api';
 
 import type { PairingStore } from './pairingStore.js';
 
@@ -49,6 +50,22 @@ export function createTelegramChannelDirectory(deps: TelegramChannelDirectoryDep
       return [{ key: bot, label: `${bot} (every chat of this bot)`, hint: 'Telegram bot' }, ...groupRows, ...dmRows];
     },
   };
+}
+
+/**
+ * Contribute `directory` to the kernel's registry (idaria ADR 0446). The
+ * registry takes a directory only for a channel type this plugin holds; a
+ * refusal answers `false` and costs the `/operator/channels` rows, not the
+ * activation. Any other error propagates.
+ */
+export function registerChannelDirectory(registry: ChannelDirectoryRegistry, directory: ChannelKeyDirectory): boolean {
+  try {
+    registry.register(directory);
+    return true;
+  } catch (err) {
+    if (isPluginServiceRefusal(err)) return false;
+    throw err;
+  }
 }
 
 function dmName(d: { telegramDisplayName?: string; telegramUsername?: string; telegramUserId: number }): string {

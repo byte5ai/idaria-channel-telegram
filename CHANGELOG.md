@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 (ships with the idaria core release that publishes `@idaria/plugin-api` 1.139.0)
+
+- **The channel directory goes through the SDK contract** (idaria ADR 0446, byte5ai/idaria#2720). `channelDirectoryRegistry@1` is typed by `ChannelDirectoryRegistry` of `@idaria/channel-sdk` 0.4.0 instead of a local shim. The kernel binds the entry to the calling plugin and takes a directory only for a channel type it holds; a refused registration (the type `telegram` held by another plugin) is logged and skips the `/operator/channels` rows instead of failing the activation. Any other error still fails it, as before.
+- **`compat.core` is `>=1.139.0 <2.0`** (was `>=1.137.0`), equal to the `@idaria/plugin-api` devDependency 1.139.0; `@idaria/channel-sdk` 0.4.0. The next released version installs only on an idaria core with plugin-api 1.139.0 or newer; installed versions keep running (ADR 0446: the published plugin already registers only its own type).
+
 ## 0.11.0
 
 - Added: `permissions.memory.person_paths` names the direct binding `pairings/dm/{channel_user_id}.json` for the kernel's user purge (byte5ai/idaria ADR 0426, byte5ai/idaria#2681): erasing a person deletes their Telegram pairing. Not reached, by design: group member lists and polls (one file per chat, several people) and group activations; speaker history holds agent ids only.

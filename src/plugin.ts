@@ -422,8 +422,9 @@ export async function activate(
   // agent can be bound to a Telegram chat from the UI. Optional: a kernel
   // without the registry still routes, the page just shows no Telegram row.
   // idaria ADR 0446 — the registry binds the entry to this plugin and takes a
-  // directory only for a channel type it holds (`telegram`); a refusal (the
-  // type is another plugin's) costs the rows, not the activation.
+  // directory only for a channel type it holds (`telegram`). A type held by
+  // another plugin already fails the provider registrations above; should the
+  // registry still refuse, that costs the rows, not the activation.
   const directoryRegistry = ctx.services.get<ChannelDirectoryRegistry>(CHANNEL_DIRECTORY_REGISTRY_SERVICE_NAME);
   let unregisterDirectory: (() => void) | undefined;
   if (directoryRegistry && me.username) {
@@ -444,9 +445,11 @@ export async function activate(
     } else {
       core.log(
         'warn',
-        `channel-key directory refused: the channel type '${TELEGRAM_CHANNEL_TYPE}' is held by another plugin — Telegram keys are not listed on /operator/channels`,
+        `channel-key directory refused: the channel type '${TELEGRAM_CHANNEL_TYPE}' is not held by this plugin — Telegram keys are not listed on /operator/channels`,
       );
     }
+  } else if (directoryRegistry) {
+    core.log('info', 'bot has no username — Telegram keys are not listed on /operator/channels');
   } else {
     core.log('info', 'channelDirectoryRegistry@1 not published — Telegram keys are not listed on /operator/channels');
   }

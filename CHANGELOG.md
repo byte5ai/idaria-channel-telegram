@@ -2,7 +2,7 @@
 
 ## 0.12.0 (ships with the idaria core release that publishes `@idaria/plugin-api` 1.139.0)
 
-- **The channel directory goes through the SDK contract** (idaria ADR 0446, byte5ai/idaria#2720). `channelDirectoryRegistry@1` is typed by `ChannelDirectoryRegistry` of `@idaria/channel-sdk` 0.4.0 instead of a local shim. The kernel binds the entry to the calling plugin and takes a directory only for a channel type it holds; a refused registration (the type `telegram` held by another plugin) is logged and skips the `/operator/channels` rows instead of failing the activation. Any other error still fails it, as before.
+- **The channel directory goes through the SDK contract** (idaria ADR 0446, byte5ai/idaria#2720). `channelDirectoryRegistry@1` is typed by `ChannelDirectoryRegistry` of `@idaria/channel-sdk` 0.4.0 instead of a local shim. The kernel binds the entry to the calling plugin and takes a directory only for a channel type it holds; a refused registration is logged and skips the `/operator/channels` rows instead of failing the activation (on a current kernel a type held by another plugin already fails the provider registrations earlier, so this is a defensive path). Any other error still fails it, as before. A bot without a username now logs that cause instead of "not published".
 - **`compat.core` is `>=1.139.0 <2.0`** (was `>=1.137.0`), equal to the `@idaria/plugin-api` devDependency 1.139.0; `@idaria/channel-sdk` 0.4.0. The next released version installs only on an idaria core with plugin-api 1.139.0 or newer; installed versions keep running (ADR 0446: the published plugin already registers only its own type).
 
 ## 0.11.0

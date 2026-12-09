@@ -259,7 +259,9 @@ integrations:
 #                           (#2001). Absent: routing works, no listing.
 #                           Bound to this plugin (idaria ADR 0446): takes the
 #                           directory of `telegram` only while this plugin
-#                           holds that type; a refusal skips the listing.
+#                           holds that type; a refusal skips the listing
+#                           (defensive: a type held elsewhere already fails
+#                           the provider registrations).
 #   - `channelResolver@1` — per-turn Agent routing; also kernel-side, and
 #                           absence is survivable (a host without the registry
 #                           routes to the default chatAgent; with the registry

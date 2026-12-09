@@ -27,8 +27,10 @@ import express, { Router } from 'express';
 import type { PluginContext, MemoryStore, RoutinesIntegration } from '@idaria/plugin-api';
 import { createTelegramProactiveSend, ROUTINES_INTEGRATION_SERVICE, TELEGRAM_ROUTINE_CHANNEL } from './telegramRoutines.js';
 import {
+  CHANNEL_DIRECTORY_REGISTRY_SERVICE_NAME,
   CHANNEL_RESOLVER_SERVICE,
   resolveChannelRoute,
+  type ChannelDirectoryRegistry,
   type ChannelHandle,
   type CoreApi,
 } from '@idaria/channel-sdk';
@@ -60,17 +62,7 @@ import { PersistentSpeakerHistoryStore } from './speakerHistory.js';
 import type { ChannelRouteLookup } from './agentResolution.js';
 import { createTelegramConversationSend, createTelegramTargetedSend } from './telegramSend.js';
 import { TELEGRAM_CHANNEL_TYPE, TelegramApiClient } from './telegramBot.js';
-import { createTelegramChannelDirectory } from './channelKeyDirectory.js';
-import type { ChannelKeyDirectory } from '@idaria/channel-sdk';
-
-/** Kernel service that aggregates every channel's `ChannelKeyDirectory` (#2001). */
-const CHANNEL_DIRECTORY_SERVICE = 'channelDirectoryRegistry';
-
-/** The registry surface used here; the kernel class is not importable from a plugin. */
-interface ChannelDirectoryRegistryLike {
-  register(directory: ChannelKeyDirectory): void;
-  unregister(channelType: string): void;
-}
+import { createTelegramChannelDirectory, registerChannelDirectory } from './channelKeyDirectory.js';
 import { TelegramMembershipEvents } from './membershipEvents.js';
 import { createTelegramMeetingSource, createTelegramReadinessProvider } from './telegramReadiness.js';
 
@@ -429,10 +421,15 @@ export async function activate(
   // byte5ai/idaria#2001 — list the routable keys on /operator/channels, so an
   // agent can be bound to a Telegram chat from the UI. Optional: a kernel
   // without the registry still routes, the page just shows no Telegram row.
-  const directoryRegistry = ctx.services.get<ChannelDirectoryRegistryLike>(CHANNEL_DIRECTORY_SERVICE);
+  // idaria ADR 0446 — the registry binds the entry to this plugin and takes a
+  // directory only for a channel type it holds (`telegram`). A type held by
+  // another plugin already fails the provider registrations above; should the
+  // registry still refuse, that costs the rows, not the activation.
+  const directoryRegistry = ctx.services.get<ChannelDirectoryRegistry>(CHANNEL_DIRECTORY_REGISTRY_SERVICE_NAME);
   let unregisterDirectory: (() => void) | undefined;
   if (directoryRegistry && me.username) {
-    directoryRegistry.register(
+    const registered = registerChannelDirectory(
+      directoryRegistry,
       createTelegramChannelDirectory({
         channelType: TELEGRAM_CHANNEL_TYPE,
         originPluginId: ctx.agentId,
@@ -442,8 +439,17 @@ export async function activate(
           core.log('warn', `telegram channel directory: reading ${what} failed: ${err instanceof Error ? err.message : String(err)}`),
       }),
     );
-    unregisterDirectory = () => directoryRegistry.unregister(TELEGRAM_CHANNEL_TYPE);
-    core.log('info', 'telegram contributed its channel keys to /operator/channels');
+    if (registered) {
+      unregisterDirectory = () => directoryRegistry.unregister(TELEGRAM_CHANNEL_TYPE);
+      core.log('info', 'telegram contributed its channel keys to /operator/channels');
+    } else {
+      core.log(
+        'warn',
+        `channel-key directory refused: the channel type '${TELEGRAM_CHANNEL_TYPE}' is not held by this plugin — Telegram keys are not listed on /operator/channels`,
+      );
+    }
+  } else if (directoryRegistry) {
+    core.log('info', 'bot has no username — Telegram keys are not listed on /operator/channels');
   } else {
     core.log('info', 'channelDirectoryRegistry@1 not published — Telegram keys are not listed on /operator/channels');
   }

@@ -10,8 +10,9 @@
  *
  * `@idaria/channel-telegram` is kept external so tests exercise the built
  * `dist/` (self-reference via package.json `exports`, requires a build first);
- * the `@idaria/*` peers are external too since tests only import types from
- * them, which are erased. Then `node --test` runs the transpiled output.
+ * the `@idaria/*` peers are external too and resolve from `node_modules` (the
+ * exact devDependencies) at test time, as the host's copy does at run time.
+ * Then `node --test` runs the transpiled output.
  */
 
 import { spawnSync } from 'node:child_process';

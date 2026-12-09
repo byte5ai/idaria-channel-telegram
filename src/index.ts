@@ -45,7 +45,11 @@ export {
   failureNoticeText,
   type TurnFailureKind,
 } from './failureNotices.js';
-export { createTelegramChannelDirectory, type TelegramChannelDirectoryDeps } from './channelKeyDirectory.js';
+export {
+  createTelegramChannelDirectory,
+  registerChannelDirectory,
+  type TelegramChannelDirectoryDeps,
+} from './channelKeyDirectory.js';
 export {
   attachmentReaderOf,
   attachmentsMissingText,

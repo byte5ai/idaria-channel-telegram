@@ -36,7 +36,8 @@ describe('webhook routes', () => {
     const bot = { handleUpdate: async (u: unknown) => void handled.push(u) } as unknown as TelegramBot;
     const app = express();
     app.use('/api/telegram/webhook', createTelegramWebhookRouter({ bot, webhookSecret: 's3cret', path: '/' }));
-    const server = app.listen(0);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((r) => server.once('listening', () => r()));
     try {
       const { port } = server.address() as AddressInfo;
       const url = `http://127.0.0.1:${String(port)}/api/telegram/webhook`;

@@ -3,7 +3,7 @@ schema_version: "1"
 identity:
   id: "@idaria/channel-telegram"
   name: "Telegram Channel"
-  version: "0.12.0"
+  version: "0.12.1"
   kind: "channel"
   domain: "channel.telegram"
   description: "Telegram als zweiter First-Class-Channel von idaria. Spricht die Telegram Bot API direkt (kein Drittanbieter-SDK), supports Webhook + Long-Polling-Fallback, Antworten als Klartext (Absender nur wo nötig, Beiträge anderer Agenten als \"Name: …\", Auswahl per Nummer statt Buttons), Agentenwahl per /agent, ehrlicher Gruppen-Roster (complete/partial/unknown), eigener Bot pro Agent möglich. Self-contained — keine `depends_on`-Beziehung. Validiert die @idaria/channel-sdk Contracts gegen ein Runtime ohne Bot-Framework."
@@ -144,19 +144,14 @@ setup:
       help: "Der Name, mit dem der Bot das System in seinen eigenen Texten nennt: Willkommen nach dem Pairing (\"Willkommen zum <Name> System\"), Begrüßung, Hinweis für nicht gekoppelte Nutzer, Gruppen-Freischaltung. Leer → `idaria`."
       required: false
       default: "idaria"
-    - key: "telegram_admin_token"
-      type: "secret"
-      label: "Admin-Token"
-      help: "Bearer-Token für die Admin-Oberfläche unter `/api/telegram/admin/ui/` (Pairing-Links, Gruppen). Wird verschlüsselt im Plugin-Vault gespeichert (Vault-Key `telegram_admin_token`) und nie geloggt. Leer lassen → das Plugin erzeugt beim ersten Start einen zufälligen Token, den niemand kennt; um die Admin-Oberfläche zu nutzen oder den Token zu rotieren, hier einen eigenen setzen."
-      required: false
 
 playbook:
   when_to_use: |
     Der Telegram-Channel aktiviert sich, sobald ein Bot-Token vorliegt —
     bei Store-Installation über das `telegram_bot_token`-Setup-Feld (→ Vault),
     alternativ über TELEGRAM_BOT_TOKEN in der env (eingebauter Bootstrap-Pfad).
-    Webhook-Secret und Admin-Token werden bei der ersten Aktivierung
-    automatisch generiert und im Vault persistiert, falls nicht vorhanden.
+    Das Webhook-Secret wird bei der ersten Aktivierung automatisch generiert
+    und im Vault persistiert, falls nicht vorhanden.
     Zusätzlich müssen die Kernel-Capabilities chatAgent@^1, turnContext und
     memoryStore verfügbar sein. Endanwender chatten mit dem Bot 1:1 (private)
     oder in Gruppen/Supergroups; Channel-Posts werden ignoriert. Der Channel
@@ -178,9 +173,9 @@ playbook:
     statt mit einer Echo-Nachricht.
 
 permissions:
-  # Auto-generate + persist telegram_webhook_secret AND telegram_admin_token on
-  # first activation (see plugin.ts). Gates ctx.secrets.set, scoped to this
-  # plugin's own vault namespace.
+  # Auto-generate + persist telegram_webhook_secret on first activation (see
+  # plugin.ts). Gates ctx.secrets.set, scoped to this plugin's own vault
+  # namespace.
   secrets:
     runtime_write: true
   memory:

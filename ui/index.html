@@ -90,18 +90,6 @@
       header.app .badge.bot {
         color: var(--accent-soft);
       }
-      header.app .spacer {
-        flex: 1;
-      }
-      header.app button.logout {
-        background: none;
-        color: var(--ink-fade);
-        font-size: 12px;
-        padding: 4px 10px;
-      }
-      header.app button.logout:hover {
-        color: var(--ink);
-      }
       main {
         max-width: 980px;
         margin: 0 auto;
@@ -302,43 +290,6 @@
         color: var(--ink-soft);
         font-size: 13px;
       }
-      .login-card label {
-        display: block;
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--ink-fade);
-        margin-bottom: 6px;
-      }
-      .login-card input[type="password"] {
-        width: 100%;
-        font-family: var(--mono);
-      }
-      .login-card .err {
-        color: var(--bad);
-        font-size: 12px;
-        margin-top: 10px;
-      }
-      .login-card button {
-        margin-top: 16px;
-        width: 100%;
-      }
-      .login-card .hint {
-        margin-top: 16px;
-        padding: 10px;
-        background: var(--surface-2);
-        border-left: 2px solid var(--accent);
-        font-size: 12px;
-        color: var(--ink-soft);
-        line-height: 1.55;
-      }
-      .login-card .hint code {
-        font-family: var(--mono);
-        background: var(--bg);
-        padding: 1px 5px;
-        border-radius: 2px;
-        color: var(--accent-soft);
-      }
       .toast {
         position: fixed;
         right: 28px;
@@ -374,9 +325,8 @@
     <div id="toast" class="toast"></div>
     <script type="module">
       // ---------------------------------------------------------------
-      // Constants + storage
+      // Constants
       // ---------------------------------------------------------------
-      const TOKEN_KEY = "telegram-admin-token";
       const POLL_MS = 5000;
       const ADMIN_BASE = ".."; // relative — UI lives at /api/telegram/admin/ui/
       const root = document.getElementById("root");
@@ -420,10 +370,9 @@
       }
 
       // ---------------------------------------------------------------
-      // API client — wraps fetch, attaches bearer, throws on non-2xx.
+      // API client — wraps fetch (session cookie, same origin), throws on non-2xx.
       // ---------------------------------------------------------------
       function api() {
-        const token = localStorage.getItem(TOKEN_KEY);
         async function call(path, opts = {}) {
           const res = await fetch(`${ADMIN_BASE}${path}`, {
             ...opts,
@@ -432,16 +381,11 @@
               ...(opts.body
                 ? { "content-type": "application/json" }
                 : {}),
-              ...(token ? { authorization: `Bearer ${token}` } : {}),
               ...(opts.headers || {}),
             },
           });
           if (res.status === 401) {
-            const body = await res.json().catch(() => ({}));
-            localStorage.removeItem(TOKEN_KEY);
-            // idaria#2355 — the kernel authenticates with the operator session.
-            if (body.auth === "session") renderSessionRequired();
-            else renderLogin("Token ungültig oder abgelaufen.");
+            renderSessionRequired();
             throw new Error("unauthorized");
           }
           if (!res.ok) {
@@ -467,84 +411,22 @@
       }
 
       // ---------------------------------------------------------------
-      // Session required (idaria#2355): no token, sign in to idaria.
+      // Notice instead of the app: no operator session, or loading failed.
       // ---------------------------------------------------------------
-      function renderSessionRequired() {
+      function renderNotice(text) {
         clear(root);
         const card = el(
           "div",
           { class: "login-card" },
           el("h1", {}, "Telegram-Admin"),
-          el(
-            "p",
-            { class: "sub" },
-            "Bitte melde dich in idaria an und öffne diese Seite erneut über die Plugin-Verwaltung.",
-          ),
+          el("p", { class: "sub" }, text),
         );
         root.appendChild(el("div", { class: "login-screen" }, card));
       }
-
-      // ---------------------------------------------------------------
-      // Login screen
-      // ---------------------------------------------------------------
-      function renderLogin(errMsg) {
-        clear(root);
-        const input = el("input", {
-          type: "password",
-          placeholder: "64-stelliger hex-Token",
-          autofocus: true,
-        });
-        const errBox = el("p", { class: "err" }, errMsg ?? "");
-        const submit = async () => {
-          const value = input.value.trim();
-          if (!value) {
-            errBox.textContent = "Token darf nicht leer sein.";
-            return;
-          }
-          localStorage.setItem(TOKEN_KEY, value);
-          try {
-            await api().info();
-            renderApp();
-          } catch (err) {
-            // api().info handled 401-clear + renderLogin already
-            if (err.message !== "unauthorized") {
-              errBox.textContent = err.message;
-            }
-          }
-        };
-        const btn = el(
-          "button",
-          {
-            class: "btn-primary",
-            onclick: submit,
-          },
-          "Login",
+      function renderSessionRequired() {
+        renderNotice(
+          "Bitte melde dich in idaria an und öffne diese Seite erneut über die Plugin-Verwaltung.",
         );
-        input.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") submit();
-        });
-        const card = el(
-          "div",
-          { class: "login-card" },
-          el("h1", {}, "Telegram Admin"),
-          el(
-            "p",
-            { class: "sub" },
-            "Operator-Login für den idaria Telegram-Channel.",
-          ),
-          el("label", { for: "token" }, "Admin-Token"),
-          input,
-          errBox,
-          btn,
-          el(
-            "div",
-            { class: "hint" },
-            "Das Token steht nie im Log. Setz es in den Einstellungen des Telegram-Plugins im Feld ",
-            el("code", {}, "Admin-Token"),
-            " (dort auch rotierbar) und gib denselben Wert hier ein.",
-          ),
-        );
-        root.appendChild(el("div", { class: "login-screen" }, card));
       }
 
       // ---------------------------------------------------------------
@@ -576,20 +458,6 @@
             "span",
             { class: "badge" },
             `dmPolicy: ${info.dmPolicy}`,
-          ),
-          el("div", { class: "spacer" }),
-          info.auth === "session"
-            ? null
-            : el(
-            "button",
-            {
-              class: "logout",
-              onclick: () => {
-                localStorage.removeItem(TOKEN_KEY);
-                renderLogin();
-              },
-            },
-            "Logout",
           ),
         );
 
@@ -1075,18 +943,18 @@
       }
 
       // ---------------------------------------------------------------
-      // Bootstrap: try existing token, otherwise show login.
+      // Bootstrap: the operator's idaria session (same-origin cookie).
       // ---------------------------------------------------------------
       (async function init() {
-        // idaria#2355 — try the operator session first (same-origin cookies);
-        // only a kernel without it answers `auth: "bearer"` and gets the form.
+        // Left over from versions with a token login (up to 0.12.0).
+        localStorage.removeItem("telegram-admin-token");
         try {
           await api().info();
           renderApp();
         } catch (err) {
           // 401 already handled by api wrapper.
           if (err.message !== "unauthorized") {
-            renderLogin(err.message);
+            renderNotice(err.message);
           }
         }
       })();

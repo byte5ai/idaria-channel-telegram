@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.
+- Removed: the setup field "Admin-Token" (`telegram_admin_token`) and the token login of the admin UI. Every kernel this version installs on (`compat.core` `>=1.139.0`, unchanged) resolves operator sessions, so neither had an effect. A stored value is deleted from the plugin's vault entry on activation.
+
 ## 0.12.0 (ships with the idaria core release that publishes `@idaria/plugin-api` 1.139.0)
 
 - **The channel directory goes through the SDK contract** (idaria ADR 0446, byte5ai/idaria#2720). `channelDirectoryRegistry@1` is typed by `ChannelDirectoryRegistry` of `@idaria/channel-sdk` 0.4.0 instead of a local shim. The kernel binds the entry to the calling plugin and takes a directory only for a channel type it holds; a refused registration is logged and skips the `/operator/channels` rows instead of failing the activation (on a current kernel a type held by another plugin already fails the provider registrations earlier, so this is a defensive path). Any other error still fails it, as before. A bot without a username now logs that cause instead of "not published".

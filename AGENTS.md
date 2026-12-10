@@ -87,6 +87,12 @@ the built `dist/`, so build first).
   activation lookup is `graph_error` (snapshot: none).
 
 
-## Admin token (0.7.4, live finding 2026-11-23)
+## Admin routes (0.12.1, idaria ADR 0449)
 
-The admin router's bearer token is the secret setup field `telegram_admin_token` (vault). It is never logged. Without a value the plugin generates one and keeps it in the vault, and nobody knows it; an operator sets their own to use the admin UI or to rotate it. A group-activation notice that cannot go to the adder by DM (403 from an agent's own bot) goes to the group.
+- The admin API is registered through `ctx.routes` with `auth: 'session'`, never through `core.registerRouter`. Who the operator is comes only from the kernel; there is no token of the plugin's own.
+- The routes are called from inside `operatorOnly` (`src/adminRouter.ts`), which is the router's only step. Keep it that way (ADR 0449 rule 5).
+- `adminMount.ts` also registers an empty channel router at the old prefix, so an update without a kernel restart replaces the router of 0.12.0 and older.
+
+## Group activation notice (0.7.4, live finding 2026-11-23)
+
+A group-activation notice that cannot go to the adder by DM (403 from an agent's own bot) goes to the group.

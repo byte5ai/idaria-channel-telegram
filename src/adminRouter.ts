@@ -1,8 +1,6 @@
 /**
- * Operator-facing admin endpoints for the Telegram pairing flow. Mounted
- * BY THE PLUGIN ITSELF via `core.registerRouter` — no kernel coupling.
- * Plugin is fully self-contained: admin route, capability-free service
- * instances, own bearer-token auth.
+ * Operator-facing admin endpoints for the Telegram pairing flow. Mounted by
+ * the plugin itself through `ctx.routes` with `auth: 'session'` (adminMount.ts).
  *
  * Endpoint surface (under `/api/telegram/admin` after the plugin mounts it):
  *   GET    /accounts           idaria accounts for the picker (kernel, operator session)
@@ -13,11 +11,9 @@
  *   GET    /bindings/groups    list group activations
  *   DELETE /bindings/groups/:id  deactivate a group
  *
- * Auth (idaria#2355): the operator's idaria session. On a kernel with
- * `ctx.operatorAuth.sessionPrincipal` every request needs a signed-in
- * operator (session cookie, resolved by the kernel); a cross-site write is
- * refused. Only on an older kernel without it does the router fall back to
- * the `telegram_admin_token` bearer from the plugin vault.
+ * Auth (idaria#2355, idaria ADR 0449): the operator's idaria session, resolved
+ * by the kernel. The routes run only from inside {@link operatorOnly}; a
+ * cross-site write is refused there as well.
  *
  * Account links (ADR-0225): on a kernel with `CoreApi.channelIdentityLinks`
  * a pairing names an idaria account (`userId`), and the kernel validates it
@@ -31,8 +27,7 @@
 
 import { Router } from 'express';
 import express from 'express';
-import type { NextFunction, Request, Response } from 'express';
-import { timingSafeEqual } from 'node:crypto';
+import type { Request, RequestHandler, Response } from 'express';
 import { z } from 'zod';
 
 import {
@@ -44,17 +39,17 @@ import {
 import type { PairingStore } from './pairingStore.js';
 import type { PairingTokenRegistry } from './pairingTokens.js';
 
+export type OperatorLookup = (cookieHeader: string | undefined) => Promise<{ email: string } | null>;
+
 export interface TelegramAdminRouterDeps {
   pairingStore: PairingStore;
   pairingTokens: PairingTokenRegistry;
   identity: { username: string; id: number };
   /**
    * The operator behind a request's cookie header (kernel
-   * `ctx.operatorAuth.sessionPrincipal`). Present → session auth, no bearer.
+   * `ctx.operatorAuth.sessionPrincipal`), `null` without a valid session.
    */
-  operatorOf?: (cookieHeader: string | undefined) => Promise<{ email: string } | null>;
-  /** Bearer fallback for kernels without `operatorOf` (vault `telegram_admin_token`). */
-  adminToken?: string;
+  operatorOf: OperatorLookup;
   /** Optional kroki base URL for QR rendering. Undefined → qrSvg null. */
   krokiBaseUrl?: string;
   /** Channel runtime mode reflected back in /info — UI status panel. */
@@ -80,16 +75,20 @@ export function createTelegramAdminRouter(
   deps: TelegramAdminRouterDeps,
 ): Router {
   const router = Router();
+  // The only layer: the routes are called by the check, not mounted after it.
+  router.use(operatorOnly(deps.operatorOf, createAdminRoutes(deps)));
+  return router;
+}
+
+/** The routes themselves, without any check of the caller. */
+function createAdminRoutes(deps: TelegramAdminRouterDeps): Router {
+  const router = Router();
   // JSON body parser scoped to admin routes — webhook router has its own.
   router.use(express.json({ limit: '64kb' }));
 
-  router.use(createAdminAuth(deps));
-
   // -------------------------------------------------------------------
   // GET /info — status snapshot for the UI (bot identity, mode, policy).
-  // Doubles as the bearer-token validation endpoint: UI calls this on
-  // login; 200 → token good, 401 → invalid. No mutation, cheap, safe to
-  // poll for "still authorised" checks.
+  // The UI calls this first; 401 means there is no operator session.
   // -------------------------------------------------------------------
   router.get('/info', (_req: Request, res: Response) => {
     res.json({
@@ -98,7 +97,7 @@ export function createTelegramAdminRouter(
       webhookMode: deps.webhookMode,
       qrEnabled: Boolean(deps.krokiBaseUrl),
       accountLinking: deps.accountLinks !== undefined,
-      auth: deps.operatorOf ? 'session' : 'bearer',
+      auth: 'session',
     });
   });
 
@@ -279,15 +278,6 @@ async function renderQrSvg(krokiBase: string, text: string): Promise<string> {
   return await res.text();
 }
 
-function constantTimeEqualString(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  } catch {
-    return false;
-  }
-}
-
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
@@ -308,37 +298,30 @@ function isCrossSiteWrite(req: Request): boolean {
   }
 }
 
-/** idaria#2355 — operator session when the kernel offers it, else the vault bearer. */
-export function createAdminAuth(
-  deps: Pick<TelegramAdminRouterDeps, 'operatorOf' | 'adminToken'>,
-): (req: Request, res: Response, next: NextFunction) => void {
-  const operatorOf = deps.operatorOf;
-  if (operatorOf) {
-    return (req, res, next) => {
-      if (isCrossSiteWrite(req)) {
-        res.status(403).json({ error: 'cross_site' });
-        return;
-      }
-      operatorOf(req.headers.cookie)
-        .then((operator) => {
-          if (!operator) {
-            res.status(401).json({ error: 'no_session', auth: 'session' });
-            return;
-          }
-          next();
-        })
-        .catch(() => res.status(401).json({ error: 'no_session', auth: 'session' }));
-    };
-  }
-  const adminToken = deps.adminToken;
-  return (req, res, next) => {
-    const header = req.headers['authorization'];
-    const supplied =
-      typeof header === 'string' && header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
-    if (!adminToken || supplied === '' || !constantTimeEqualString(supplied, adminToken)) {
-      res.status(401).json({ error: 'unauthorized', auth: 'bearer' });
+/**
+ * `serve` runs only for a request with an operator session the kernel
+ * confirms. It is called from here and is no layer of its own, so a request
+ * that does not pass the check has nothing to go on to (idaria ADR 0449).
+ */
+export function operatorOnly(operatorOf: OperatorLookup, serve: RequestHandler): RequestHandler {
+  return async (req, res, next) => {
+    if (isCrossSiteWrite(req)) {
+      res.status(403).json({ error: 'cross_site' });
       return;
     }
-    next();
+    if (!(await hasOperator(operatorOf, req))) {
+      res.status(401).json({ error: 'no_session', auth: 'session' });
+      return;
+    }
+    await serve(req, res, next);
   };
+}
+
+/** A lookup that fails counts as no session. */
+async function hasOperator(operatorOf: OperatorLookup, req: Request): Promise<boolean> {
+  try {
+    return Boolean(await operatorOf(req.headers.cookie));
+  } catch {
+    return false;
+  }
 }

@@ -83,8 +83,7 @@ export function telegramTurnUserId(telegramUserId: number): string {
 
 /**
  * HTTP status for a refusal the admin API passes on. A missing operator
- * session is 403, not 401: the admin UI reads 401 as "bearer token invalid"
- * and signs the operator out.
+ * session is 403, not 401: the admin UI replaces the whole page on a 401.
  */
 export function refusalStatus(reason: AccountLinkRefusal): number {
   switch (reason) {

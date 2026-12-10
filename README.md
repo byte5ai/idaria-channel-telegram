@@ -33,7 +33,7 @@ relationship to other integrations.
 | Facilitation | Readiness per bot and group, the group's capability snapshot (`telegramReadiness.ts`), join/leave events (`membershipEvents.ts`) |
 | Pairing | Token-based account pairing (`pairingStore.ts`, `pairingTokens.ts`, `accountLinks.ts`). On a kernel with `CoreApi.channelIdentityLinks` (channel-sdk 0.3.19, idaria ADR-0225/ADR-0280, byte5ai/idaria#1995) the operator picks an idaria account in the admin UI; the kernel checks the account and the operator's session and issues a single-use link offer, and `/start <token>` lets the kernel link the Telegram sender to that account. Turns of a linked account then run as that account (its datasets, its `per_user` MCP tokens); memory stays per channel. Revoking the DM binding unlinks it in the kernel first. On an older kernel the pairing is a DM allow-list with a free-text note: turns run as the Telegram user and the welcome only says the account may chat. |
 | DM policy | `dmPolicyGuard.ts` |
-| Admin UI | `adminRouter.ts` + static assets under `ui/`, copied into `dist/` at build time |
+| Admin UI | `adminRouter.ts`, mounted by `adminMount.ts` for signed-in operators, + static assets under `ui/`, copied into `dist/` at build time |
 | Delegation | Every user turn delegated to the shared agent runtime (Conductor) |
 
 This channel validates the `@idaria/channel-sdk` contracts against a runtime

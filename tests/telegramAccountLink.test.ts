@@ -20,7 +20,6 @@ import { harness, memoryStore, privateText } from './fakes.js';
 
 const ANNA = '7d1c2b3a-0000-4000-8000-00000000a001';
 const COOKIE = 'idaria_session=valid';
-const ADMIN_TOKEN = 'admin-token';
 
 interface LinkCalls {
   offers: unknown[];
@@ -107,20 +106,20 @@ async function withAdmin(
       pairingStore: store,
       pairingTokens: new PairingTokenRegistry(),
       identity: { username: 'ColleagueBot', id: 999 },
-      adminToken: ADMIN_TOKEN,
+      operatorOf: async () => ({ email: 'op@example.com' }),
       webhookMode: 'long-poll',
       dmPolicy: 'pairing',
       ...(links ? { accountLinks: links } : {}),
     }),
   );
-  const server = app.listen(0);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((r) => server.once('listening', () => r()));
   try {
     const { port } = server.address() as AddressInfo;
     const call = (method: string, path: string, body?: unknown, cookie?: string): Promise<Response> =>
       fetch(`http://127.0.0.1:${String(port)}/admin${path}`, {
         method,
         headers: {
-          authorization: `Bearer ${ADMIN_TOKEN}`,
           ...(body ? { 'content-type': 'application/json' } : {}),
           ...(cookie ? { cookie } : {}),
         },

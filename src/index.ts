@@ -162,7 +162,8 @@ export {
 } from './pairingStore.js';
 
 export {
-  createAdminAuth,
   createTelegramAdminRouter,
+  operatorOnly,
   type TelegramAdminRouterDeps,
 } from './adminRouter.js';
+export { dropStoredAdminToken, mountTelegramAdmin, type TelegramAdminMountDeps } from './adminMount.js';

@@ -1,5 +1,5 @@
 /**
- * The keys this channel routes on, for the operator's `/operator/channels`
+ * The keys this channel routes on, for the administrator's `/operator/channels`
  * page (byte5ai/idaria#2001, SDK `ChannelKeyDirectory`, ADR-0135). Without a
  * directory the page listed no Telegram row, so an agent could not be bound
  * to a Telegram chat from the UI.

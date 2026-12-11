@@ -30,10 +30,10 @@ relationship to other integrations.
 | Agent choice | Native `/agent` and `/agents` commands (`botCommands.ts`); the channel passes the text on, the resolver's agent carries them out (`agentResolution.ts`) |
 | Pace | Typing indicator, one acknowledgement for long work under the agent's name (SDK `runPacedTurn`) |
 | Agent posts | Conversation and targeted send providers (`telegramSend.ts`); the kernel posts cards (and polls in DMs) as text and matches typed answers, the plugin supplies message ids and `created` events (`conversationMessages.ts`); group polls go out as native Telegram polls (`telegramPolls.ts`) |
-| Facilitation | Readiness per bot and group, the group's capability snapshot (`telegramReadiness.ts`), join/leave events (`membershipEvents.ts`) |
-| Pairing | Token-based account pairing (`pairingStore.ts`, `pairingTokens.ts`, `accountLinks.ts`). On a kernel with `CoreApi.channelIdentityLinks` (channel-sdk 0.3.19, idaria ADR-0225/ADR-0280, byte5ai/idaria#1995) the operator picks an idaria account in the admin UI; the kernel checks the account and the operator's session and issues a single-use link offer, and `/start <token>` lets the kernel link the Telegram sender to that account. Turns of a linked account then run as that account (its datasets, its `per_user` MCP tokens); memory stays per channel. Revoking the DM binding unlinks it in the kernel first. On an older kernel the pairing is a DM allow-list with a free-text note: turns run as the Telegram user and the welcome only says the account may chat. |
+| Moderation | Readiness per bot and group, the group's capability snapshot (`telegramReadiness.ts`), join/leave events (`membershipEvents.ts`) |
+| Pairing | Token-based account pairing (`pairingStore.ts`, `pairingTokens.ts`, `accountLinks.ts`). On a kernel with `CoreApi.channelIdentityLinks` (channel-sdk 0.3.19, idaria ADR-0225/ADR-0280, byte5ai/idaria#1995) the administrator picks an idaria account in the admin UI; the kernel checks the account and the administrator's session and issues a single-use link offer, and `/start <token>` lets the kernel link the Telegram sender to that account. Turns of a linked account then run as that account (its datasets, its `per_user` MCP tokens); memory stays per channel. Revoking the DM binding unlinks it in the kernel first. On an older kernel the pairing is a DM allow-list with a free-text note: turns run as the Telegram user and the welcome only says the account may chat. |
 | DM policy | `dmPolicyGuard.ts` |
-| Admin UI | `adminRouter.ts`, mounted by `adminMount.ts` for signed-in operators, + static assets under `ui/`, copied into `dist/` at build time |
+| Admin UI | `adminRouter.ts`, mounted by `adminMount.ts` for signed-in administrators, + static assets under `ui/`, copied into `dist/` at build time |
 | Delegation | Every user turn delegated to the shared agent runtime (Conductor) |
 
 This channel validates the `@idaria/channel-sdk` contracts against a runtime
@@ -76,21 +76,21 @@ with its own derived secret, or long-polling) and returns the routing key
   says which Telegram user is which person, a fact about the person and not
   about a bot; pairing once is enough for every agent's bot;
 - removing the bot on the agent page stops it and deletes its token;
-- **triggers and routines** an agent sets in a conversation ("remind me
+- **triggers and routines** an agent sets in a chat ("remind me
   tomorrow at 9", a weekly report) are delivered later through the bot the
-  conversation runs through: through Mira's bot as Mira, through the
+  chat runs through: through Mira's bot as Mira, through the
   installation's bot named like an answer. Every turn opens the kernel's
   routines scope (`routinesIntegration@1`, only with a database), which is
   what offers the agent these tools here; a bot that was removed or given to
   another agent delivers nothing.
 
 Agents without a bot of their own are reached through the installation's own
-bot with `/agent` (below). Its routing key is `tg:<botId>` too; the operator
+bot with `/agent` (below). Its routing key is `tg:<botId>` too; the administrator
 can still bind it or a chat to an agent (Operator → Channels).
 
 ### Choosing an agent: `/agent`, `/agents`
 
-- `/agent Mira` selects the agent Mira for you in this conversation.
+- `/agent Mira` selects the agent Mira for you in this chat.
 - `/agent` without a name clears your selection; the binding or default applies
   again.
 - `/agents` lists the agents available to you here.
@@ -98,7 +98,7 @@ can still bind it or a chat to an agent (Operator → Channels).
 Both commands appear in the bot's "/" menu (English and German description).
 The plugin does **not** handle them: the text goes to the agent behind the
 kernel's channel resolver unchanged. It checks availability, stores your
-selection (per user and conversation, it survives restarts) and confirms with a
+selection (per user and chat, it survives restarts) and confirms with a
 short `system` notice. The plugin has no selection code of its own.
 
 **In groups.** A command without `@YourBot` is normally ignored (it may be meant
@@ -119,7 +119,7 @@ key where something is actually decided: an agent's own bot wins, then a
 selection or binding (chat before bot), then the instance's default-agent
 table, which every key reports alike and which therefore never shadows a
 binding on the bot. With only the default table, or nothing, the chat id is the
-key, so a selection is per chat and person. With an operator binding on
+key, so a selection is per chat and person. With an administrator binding on
 `@<bot_username>`, the selection sits at the bot and applies to that person in
 all chats of the bot. The shared `chatAgent@1` is never a fallback: with a
 registry it only refuses; only a host without one uses it, and a failing
@@ -134,7 +134,7 @@ never an agent's answer, and there is no fallback agent.
 Plain text, like a colleague's message.
 
 - **Speaker:** a name line (`Mira: …`) only when several agents speak in the
-  conversation or on the first answer after the speaker changed. With one agent
+  chat or on the first answer after the speaker changed. With one agent
   there is none. The history is kept across restarts.
 - **Consultation:** a colleague's delivered contribution is not repeated under
   the answer; only the failure line appears if the consultation did not work
@@ -143,10 +143,10 @@ Plain text, like a colleague's message.
   system text, never under an agent's name.
 - **Questions with options** arrive as a numbered list. Reply with the number
   or the label.
-- **Not sent:** buttons, follow-up lists, 👀 reactions, verifier badges, consulted
+- **Not sent:** buttons, follow-up lists, 👀 reactions, fact-check badges, consulted
   footers, disclaimers. They are not declared decorations for Telegram in the
   SDK's registry. The AI disclosure line is part of the text and follows the
-  operator's frequency setting. Details stay in the structured answer.
+  administrator's frequency setting. Details stay in the structured answer.
 - **Pace:** the typing indicator while the agent works, and one "I'm on it"
   message when the work clearly takes longer. The message comes from the agent
   (the resolver announces it before the answer), so it carries the agent's
@@ -155,7 +155,7 @@ Plain text, like a colleague's message.
 - **No speaker, no answer:** an agent answer that names no speaker is not
   posted. The person gets a short `system` notice, the problem is logged.
 
-### Polls, questions and facilitation in plain text
+### Polls, questions and moderation in plain text
 
 Everything an agent can do with a card works as text, and the **kernel** does
 it: a poll or card that a channel does not show natively is posted by the
@@ -184,7 +184,7 @@ plugin has no card code. What it provides for that:
     poll and every answer is `{ optionIds }`. Without the flag a poll is
     single choice.
   - **Runoff rounds**: a poll whose `pollId` shares the step part (everything
-    before the last `:`, the facilitator's `<stepId>:<round>`) with an open
+    before the last `:`, the moderator's `<stepId>:<round>`) with an open
     poll of the same chat stops that older poll first
     ([`stopPoll`](https://core.telegram.org/bots/api#stoppoll)), best-effort:
     a failure is logged and never fails the send; the old poll's record stays
@@ -196,7 +196,7 @@ plugin has no card code. What it provides for that:
     after 30 days, and at most 20 open polls are kept per chat; a poll
     dropped for age or the cap is stopped on Telegram as well.
 - **Reactions instead of echoes** (spec 2043 §5.14): the conversation send
-  implements `react`, so a facilitator records a contribution quietly with a
+  implements `react`, so a moderator records a contribution quietly with a
   👍 on the person's message instead of posting an echo. It calls the Bot API
   [`setMessageReaction`](https://core.telegram.org/bots/api#setmessagereaction)
   with `chat_id` = the inbound event's `conversationId`, `message_id` = its
@@ -207,7 +207,7 @@ plugin has no card code. What it provides for that:
   message. A chat whose available reactions exclude 👍, a deleted message or a
   rate limit comes back as `unreachable` / `channel_error` with Telegram's
   message, never thrown.
-- `created` events for a conversation the kernel subscribed an agent to, with
+- `created` events for a chat the kernel subscribed an agent to, with
   `replyToMessageId` (the `message_id` replied to) and `addressedToBot` (a
   mention, a command, a reply to the bot, or a private chat). The bot's own
   mention is cut from the text. In a group a reply to the bot's message is
@@ -218,27 +218,27 @@ plugin has no card code. What it provides for that:
   kernel consumed it as the answer to an open question, no turn starts: no
   typing, no acknowledgement, no agent answer. A slow or failing report, or a
   kernel without the method, means the turn runs as before.
-- In a conversation the kernel subscribed an agent to, what people write is
+- In a chat the kernel subscribed an agent to, what people write is
   recorded with the author Telegram states (`all` mode: no turn is started;
   `addressed` mode: what addresses the bot). The mention gate is lifted only
-  in a conversation the kernel answers `all` for; everywhere else the usual
+  in a chat the kernel answers `all` for; everywhere else the usual
   mention rules stay. Edits and deletions are not recorded (Telegram does not
   report them to this plugin). With BotFather privacy mode on the bot only
   sees commands (`/cmd@<bot>`) and replies to its own messages, never an
-  @-mention; see "Native facilitators" below.
+  @-mention; see "Native moderators" below.
 - Every bot's own-identity key is `tg:<botId>` (the installation's bot and
   each agent's bot). A send names the bot it goes out as; a key no bot of
   this installation has is refused, nothing is posted under a different name.
 
-### Native facilitators (spec 2043 §6.4)
+### Native moderators (spec 2043 §6.4)
 
-A facilitator agent moderates a group as its own bot (a BotFather token on
+A moderator (an agent of the blueprint `facilitator`) moderates a group as its own bot (a BotFather token on
 the agent's page, `tg:<botId>`). What the plugin gives the kernel for that:
 
 - **Readiness** per bot and group (`registerReadinessProvider`): `ready` when
   the group activated that bot, the bot is a member, may post, and receives
-  every message. The kernel refuses a facilitation until then and the
-  facilitator says in the chat what is missing (`app_not_installed`,
+  every message. The kernel refuses a moderation until then and the
+  moderator says in the chat what is missing (`app_not_installed`,
   `consent_missing`, `cannot_post`, `graph_error`, `no_identity`). A private
   chat is `unsupported_conversation`.
 - **Capabilities** of an activated group (`registerMeetingSourceProvider`):
@@ -255,18 +255,18 @@ the agent's page, `tg:<botId>`). What the plugin gives the kernel for that:
 
 | Requirement | Telegram | Closest behaviour |
 |---|---|---|
-| Every group message reaches the facilitator | With privacy mode **on** (BotFather default) a bot gets only commands, replies to it and service messages (no @-mentions) | Make the facilitator's bot an **administrator** of the group (admins get every message), or `/setprivacy` → Disable in @BotFather and then **remove and re-add** the bot (the setting applies from the next join). Readiness says `consent_missing` until one of the two holds; privacy off without admin rights is reported `ready` with `verified: false`, because the Bot API cannot tell whether the bot was re-added, until the bot has read a message in the group that did not address it (process-local proof, gone after a restart or when the bot's membership in the group changes) |
+| Every group message reaches the moderator | With privacy mode **on** (BotFather default) a bot gets only commands, replies to it and service messages (no @-mentions) | Make the moderator's bot an **administrator** of the group (admins get every message), or `/setprivacy` → Disable in @BotFather and then **remove and re-add** the bot (the setting applies from the next join). Readiness says `consent_missing` until one of the two holds; privacy off without admin rights is reported `ready` with `verified: false`, because the Bot API cannot tell whether the bot was re-added, until the bot has read a message in the group that did not address it (process-local proof, gone after a restart or when the bot's membership in the group changes) |
 | Several agent bots in one group with privacy off | Every bot sees every bare `/command` | Use `/command@Bot` (see `/agent` above) |
 | Approval votes as polls | Telegram polls are single or multiple choice; only a kernel with `SendPoll.multipleAnswers` (plugin-api 1.84.0, idaria#2155) says which | With the flag: a multiple-answer poll. **On an older kernel every poll is single choice, so in an approval vote one tap replaces a written multi-option ballot**; there is no robust signal in the poll itself (the hint text is not one), so write several approvals instead of tapping |
-| Ranked and other votes as polls | Telegram has no ranked poll | The facilitator posts no poll for them; the ballot is written in the chat |
+| Ranked and other votes as polls | Telegram has no ranked poll | The moderator posts no poll for them; the ballot is written in the chat |
 | Polls in a private chat | The targeted send (a DM to a person) declares no poll; the conversation send does | Targeted send: the kernel posts the question as numbered text, reply with the number. Conversation send into the bot's private chat: a native poll |
-| Closing a poll when its step or the facilitation ends | The kernel sends nothing for a poll on close (`updateCard` is for question cards, not polls), so the plugin cannot tell | A poll stays open until a newer round of the same step replaces it (then it is stopped). Taps in a closed step's poll are ignored by the facilitator (`poll_answer_stale`); the facilitator's result message says the vote is over |
+| Closing a poll when its step or the moderation ends | The kernel sends nothing for a poll on close (`updateCard` is for question cards, not polls), so the plugin cannot tell | A poll stays open until a newer round of the same step replaces it (then it is stopped). Taps in a closed step's poll are ignored by the moderator (`poll_answer_stale`); the moderator's result message says the vote is over |
 | Retracting a native vote | Telegram reports an empty answer | Not reported (the kernel has no form for "no answer"): the last ballot stays until it is changed |
 | Anonymous administrators | They vote as the chat, without a person | Not counted; vote as yourself or write the ballot |
 | Edits and deletions | Not delivered to this plugin (no `edited_message`; Telegram never reports deletions to bots) | Write a new message; the newest ballot counts |
 | Confirming by reaction | Reactions of people are not reported (`message_reaction` needs admin rights and is not subscribed) | Confirm with a short reply ("ja") |
 | Joins and leaves | `chat_member` updates only while the bot is an admin | Join and leave notices (delivered to every bot) cover the rest |
-| A complete roster | No member list for bots | `complete` only for groups up to 50 members whose members the bot has all seen; otherwise the facilitator works with a declared list |
+| A complete roster | No member list for bots | `complete` only for groups up to 50 members whose members the bot has all seen; otherwise the moderator works with a declared list |
 
 ### Groups
 

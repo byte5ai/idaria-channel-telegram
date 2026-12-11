@@ -114,7 +114,7 @@ describe('mounting the Telegram admin surface', () => {
   });
 
   for (const [why, over] of [
-    ['the kernel resolves no operator sessions', { operatorAuth: undefined }],
+    ['the kernel resolves no administrator sessions', { operatorAuth: undefined }],
     ['the bot has no username', { botIdentity: { id: 1 } }],
   ] as const) {
     it(`serves nothing when ${why}`, async () => {

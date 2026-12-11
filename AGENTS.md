@@ -41,11 +41,11 @@ the built `dist/`, so build first).
 - No extra Telegram permission is needed; outbound host stays
   `api.telegram.org`.
 
-### Native facilitators: readiness, polls, membership (#8, spec 2043 §6.4)
+### Native moderators: readiness, polls, membership (#8, spec 2043 §6.4)
 
-- **Context**: the kernel refuses a facilitation on a channel without a
+- **Context**: the kernel refuses a moderation on a channel without a
   readiness provider, reports a text-only baseline without a meeting source
-  (so the facilitator never posts polls), and needs joins and leaves for its
+  (so the moderator never posts polls), and needs joins and leaves for its
   electorate. Telegram's privacy mode, poll model and update kinds limit what
   can be promised.
 - **Decision**:
@@ -53,7 +53,7 @@ the built `dist/`, so build first).
     may post, and is an administrator or has privacy mode off. Privacy off
     without admin rights is `ready` with `verified: false`: the setting only
     applies after the bot is re-added, which the Bot API cannot show. Messages
-    are written for the person who has to fix it (the facilitator relays them).
+    are written for the person who has to fix it (the moderator relays them).
   - Native polls on the conversation send only (targeted DMs stay text). Text
     first, then a non-anonymous poll, single choice unless the kernel sets
     `multipleAnswers` (read structurally, plugin-api 1.84.0 / channel-sdk
@@ -79,7 +79,7 @@ the built `dist/`, so build first).
     (same chat, person, direction within 60 s). A change counts as emitted
     only after the emit succeeded. Bots are never members.
     `bot_present` is not emitted (no consumer needs it yet).
-- **Consequence**: a Telegram facilitation needs the bot to be admin or
+- **Consequence**: a Telegram moderation needs the bot to be admin or
   privacy-off-and-re-added; README lists every gap with the closest
   behaviour. Multi-choice native polls need a kernel with
   `SendPoll.multipleAnswers`. Readiness `verified` stays false for privacy
@@ -89,7 +89,7 @@ the built `dist/`, so build first).
 
 ## Admin routes (0.12.1, idaria ADR 0449)
 
-- The admin API is registered through `ctx.routes` with `auth: 'session'`, never through `core.registerRouter`. Who the operator is comes only from the kernel; there is no token of the plugin's own.
+- The admin API is registered through `ctx.routes` with `auth: 'session'`, never through `core.registerRouter`. Who the administrator is comes only from the kernel; there is no token of the plugin's own.
 - The routes are called from inside `operatorOnly` (`src/adminRouter.ts`), which is the router's only step. Keep it that way (ADR 0449 rule 5).
 - `adminMount.ts` also registers an empty channel router at the old prefix, so an update without a kernel restart replaces the router of 0.12.0 and older.
 

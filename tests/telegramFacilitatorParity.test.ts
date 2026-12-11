@@ -1,11 +1,11 @@
 /**
- * Native facilitators in Telegram (byte5ai/idaria-channel-telegram#8, spec
+ * Native moderators in Telegram (byte5ai/idaria-channel-telegram#8, spec
  * 2043 §5.3, §5.5, §6.4), on a simulated Bot API:
  *  - readiness per bot and group, and the group's capability snapshot;
  *  - join / leave / bot_added events to the kernel, deduplicated;
  *  - native polls: posted non-anonymous, votes back as `card_answer`;
  *  - delivery per conversation: the mention gate is lifted only where a
- *    facilitation holds a subscription;
+ *    moderation holds a subscription;
  *  - the fresh roster sees a join inside the cache lifetime.
  */
 import { describe, it } from 'node:test';
@@ -372,7 +372,7 @@ describe('native polls', () => {
 // ── delivery per conversation ───────────────────────────────────────────────
 
 describe('delivery per conversation (acceptance: a vote without a mention)', () => {
-  it('is recorded in the facilitated group; in another group the mention rules stay', async () => {
+  it('is recorded in the moderated group; in another group the mention rules stay', async () => {
     const events: ConversationMessageEvent[] = [];
     const conversationMessages = new TelegramConversationMessages(
       {
@@ -393,7 +393,7 @@ describe('delivery per conversation (acceptance: a vote without a mention)', () 
     assert.equal(h.turns.length, 0, 'the engine drives, no turn');
 
     await h.bot.handleUpdate(groupText('A > C > B', OTHER_GROUP, 41));
-    assert.equal(events.length, 1, 'not facilitated: nothing recorded');
+    assert.equal(events.length, 1, 'not moderated: nothing recorded');
     assert.equal(h.turns.length, 0, 'not addressed: ignored');
 
     await h.bot.handleUpdate(groupText(`@${BOT_USERNAME} wie ist der Stand?`, OTHER_GROUP, 41));

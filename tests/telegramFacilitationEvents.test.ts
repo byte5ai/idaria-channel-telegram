@@ -1,6 +1,6 @@
 /**
  * Criterion 30 (spec 2042), Telegram's part: what people write in a
- * conversation an agent moderates reaches the kernel as `created` events with
+ * chat an agent moderates reaches the kernel as `created` events with
  * the fields the kernel matches a typed answer by. The answer itself (a reply
  * to a question posted as numbered text becomes a typed `card_answer`) is the
  * kernel's: `test/typedCardReplies.test.ts` there. Choosing an agent:
@@ -106,7 +106,7 @@ describe('created events carry what the kernel matches a typed answer by', () =>
   });
 });
 
-describe('a contribution in a facilitation, written as plain text', () => {
+describe('a contribution in a moderation, written as plain text', () => {
   it('`all`: every human message is recorded with its platform author and starts no turn', async () => {
     const r = await rig();
     await r.h.bot.handleUpdate(groupMessage('Ich würde mit Variante B starten.', 51));

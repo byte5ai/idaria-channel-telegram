@@ -1,6 +1,6 @@
 /**
  * In-memory pairing-token registry. Tokens are issued by the admin route
- * (operator wants to bind a Telegram user to a Harness identity), encoded
+ * (administrator wants to bind a Telegram user to a Harness identity), encoded
  * into a Telegram start-deeplink (`https://t.me/<bot>?start=<token>`), and
  * consumed once when the user clicks the link and the bot receives
  * `/start <token>` as the first message.
@@ -8,8 +8,8 @@
  * Tokens are short-lived (120s TTL) and single-use. After consumption the
  * entry is deleted; expired entries are pruned lazily on every read/write.
  *
- * Persistence: NONE — tokens are deliberately ephemeral. If the middleware
- * restarts mid-pairing, the operator generates a new token. The persistent
+ * Persistence: NONE — tokens are deliberately ephemeral. If the kernel
+ * restarts mid-pairing, the administrator generates a new token. The persistent
  * binding (telegram_user_id → harness_identity) lives in pairingStore.ts
  * via the memoryStore capability.
  *
@@ -23,10 +23,10 @@ export interface PairingToken {
   token: string;
   /** Opaque Harness-side identity to bind on consumption. */
   harnessIdentityId: string;
-  /** Friendly label rendered in the operator UI / DM-confirm message. */
+  /** Friendly label rendered in the admin UI / DM-confirm message. */
   harnessIdentityLabel: string;
   /**
-   * The kernel's link offer (ADR-0225). Present when the operator picked an
+   * The kernel's link offer (ADR-0225). Present when the administrator picked an
    * idaria account: `/start <token>` redeems it and links the sender to that
    * account. Absent: the pairing only allows the account to chat.
    */
@@ -78,7 +78,7 @@ export class PairingTokenRegistry {
     return this.map.get(token);
   }
 
-  /** Operator-facing list — no token strings leak (only metadata). */
+  /** Administrator-facing list — no token strings leak (only metadata). */
   listMetadata(): Array<Omit<PairingToken, 'token' | 'linkOfferId'> & { accountLink: boolean }> {
     this.pruneExpired();
     return Array.from(this.map.values()).map(({ token: _drop, linkOfferId: _offer, ...meta }) => {

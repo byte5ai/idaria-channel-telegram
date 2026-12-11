@@ -130,7 +130,7 @@ export function createBotRuntime(
   const polls = new TelegramPollStore(shared.memoryStore, me.id, Date.now, async (poll) => {
     await api.stopPoll({ chat_id: poll.chatId, message_id: poll.messageId });
   });
-  // Shared by the bot's turns and its send providers: a post a facilitator
+  // Shared by the bot's turns and its send providers: a post a moderator
   // makes during a turn suppresses that turn's acknowledgement (telegram#8).
   const ownPosts = new OwnPosts();
   const bot = new TelegramBot({

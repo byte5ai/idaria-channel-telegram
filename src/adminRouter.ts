@@ -1,9 +1,9 @@
 /**
- * Operator-facing admin endpoints for the Telegram pairing flow. Mounted by
+ * Administrator-facing admin endpoints for the Telegram pairing flow. Mounted by
  * the plugin itself through `ctx.routes` with `auth: 'session'` (adminMount.ts).
  *
  * Endpoint surface (under `/api/telegram/admin` after the plugin mounts it):
- *   GET    /accounts           idaria accounts for the picker (kernel, operator session)
+ *   GET    /accounts           idaria accounts for the picker (kernel, administrator session)
  *   POST   /pairings           issue a pairing token + QR
  *   GET    /pairings           list pending tokens (no values)
  *   GET    /bindings/dm        list DM bindings
@@ -11,18 +11,18 @@
  *   GET    /bindings/groups    list group activations
  *   DELETE /bindings/groups/:id  deactivate a group
  *
- * Auth (idaria#2355, idaria ADR 0449): the operator's idaria session, resolved
+ * Auth (idaria#2355, idaria ADR 0449): the administrator's idaria session, resolved
  * by the kernel. The routes run only from inside {@link operatorOnly}; a
  * cross-site write is refused there as well.
  *
  * Account links (ADR-0225): on a kernel with `CoreApi.channelIdentityLinks`
  * a pairing names an idaria account (`userId`), and the kernel validates it
- * and the operator from the request's session cookie. Without the capability
+ * and the administrator from the request's session cookie. Without the capability
  * a pairing is a DM allow-list with a free-text note.
  *
  * QR rendering: direct kroki POST `/qrcode/svg`. krokiBaseUrl flows
  * in via the plugin's TelegramChannelPluginDeps. When unset, qrSvg
- * comes back null and operator copy-pastes the deeplink.
+ * comes back null and administrator copy-pastes the deeplink.
  */
 
 import { Router } from 'express';
@@ -46,7 +46,7 @@ export interface TelegramAdminRouterDeps {
   pairingTokens: PairingTokenRegistry;
   identity: { username: string; id: number };
   /**
-   * The operator behind a request's cookie header (kernel
+   * The administrator behind a request's cookie header (kernel
    * `ctx.operatorAuth.sessionPrincipal`), `null` without a valid session.
    */
   operatorOf: OperatorLookup;
@@ -88,7 +88,7 @@ function createAdminRoutes(deps: TelegramAdminRouterDeps): Router {
 
   // -------------------------------------------------------------------
   // GET /info — status snapshot for the UI (bot identity, mode, policy).
-  // The UI calls this first; 401 means there is no operator session.
+  // The UI calls this first; 401 means there is no administrator session.
   // -------------------------------------------------------------------
   router.get('/info', (_req: Request, res: Response) => {
     res.json({
@@ -103,7 +103,7 @@ function createAdminRoutes(deps: TelegramAdminRouterDeps): Router {
 
   // -------------------------------------------------------------------
   // GET /accounts — the idaria accounts a pairing may link to. Read from
-  // the kernel under the operator's own session; 403 without one.
+  // the kernel under the administrator's own session; 403 without one.
   // -------------------------------------------------------------------
   router.get('/accounts', async (req: Request, res: Response) => {
     if (!deps.accountLinks) {
@@ -229,7 +229,7 @@ type PairingRequest =
 
 /**
  * What a POST /pairings body asks for. With account links the body names an
- * account and the kernel offers the link (it checks the operator session and
+ * account and the kernel offers the link (it checks the administrator session and
  * the account); the free-text form is refused, so a pairing on such a kernel
  * always means a person. Without them only the allow-list form exists.
  */
@@ -299,7 +299,7 @@ function isCrossSiteWrite(req: Request): boolean {
 }
 
 /**
- * `serve` runs only for a request with an operator session the kernel
+ * `serve` runs only for a request with an administrator session the kernel
  * confirms. It is called from here and is no layer of its own, so a request
  * that does not pass the check has nothing to go on to (idaria ADR 0449).
  */

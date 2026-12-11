@@ -1,5 +1,5 @@
 /**
- * Mounts the operator-admin surface under `/api/telegram/admin`: the API
+ * Mounts the admin surface under `/api/telegram/admin`: the API
  * through `ctx.routes` with `auth: 'session'`, so the kernel's rule for
  * signed-in routes applies (idaria ADR 0449), and the static UI under `/ui`.
  */
@@ -41,7 +41,7 @@ export function mountTelegramAdmin(deps: TelegramAdminMountDeps): () => void {
   }
   const sessionPrincipal = operatorAuth?.sessionPrincipal?.bind(operatorAuth);
   if (!sessionPrincipal) {
-    core.log('warn', 'kernel resolves no operator sessions (ctx.operatorAuth) — admin router NOT mounted.');
+    core.log('warn', 'kernel resolves no administrator sessions (ctx.operatorAuth) — admin router NOT mounted.');
     return () => undefined;
   }
 
@@ -57,7 +57,7 @@ export function mountTelegramAdmin(deps: TelegramAdminMountDeps): () => void {
   );
   core.log(
     'info',
-    `Telegram admin mounted at ${ADMIN_PATH} (auth: operator session, UI: ${ADMIN_PATH}/ui/, mode=${deps.admin.webhookMode}, qr=${deps.admin.krokiBaseUrl ? 'on' : 'off'})`,
+    `Telegram admin mounted at ${ADMIN_PATH} (auth: administrator session, UI: ${ADMIN_PATH}/ui/, mode=${deps.admin.webhookMode}, qr=${deps.admin.krokiBaseUrl ? 'on' : 'off'})`,
   );
   return dispose;
 }
@@ -66,7 +66,7 @@ const STORED_ADMIN_TOKEN_KEY = 'telegram_admin_token';
 
 /**
  * Versions up to 0.12.0 could keep a token for the admin UI in the vault.
- * Nothing reads it any more, and without its setup field an operator cannot
+ * Nothing reads it any more, and without its setup field an administrator cannot
  * delete it.
  */
 export async function dropStoredAdminToken(

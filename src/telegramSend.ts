@@ -383,7 +383,7 @@ function parseMessageId(raw: string): number | undefined {
   return /^\d+$/.test(bare) && Number(bare) > 0 ? Number(bare) : undefined;
 }
 
-/** Post INTO a conversation (a group or the bot's own chat with a person). */
+/** Post INTO a chat (a group or the bot's own chat with a person). */
 export function createTelegramConversationSend(lookup: TelegramBotLookup): ConversationSendProvider {
   return {
     channelType: TELEGRAM_SEND_CHANNEL_TYPE,

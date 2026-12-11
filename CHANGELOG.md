@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Texts use the words of the binding idaria glossary of 2026-12-08 (`docs/terminology.md` in byte5ai/idaria): administrator (was operator), moderator and moderation (were facilitator and facilitation), chat (was conversation, where idaria's concept is meant), kernel (was middleware), agent or agent runtime (was orchestrator), fact check (was verifier). This covers the README, `AGENTS.md`, the setup guide and field help in `manifest.yaml`, code comments, test titles and the messages people read: the pairing texts now say "administrator" / "Administrator", the German `/agent` menu entry reads "Agent wählen", the German notice without an agent reads "Für diesen Chat ist kein Agent eingerichtet.", and the readiness sentence for a private chat says "a moderation runs in a group". Code names (`operatorOnly`, `ctx.operatorAuth`, `/operator/channels`, `conversationId`, `ConversationSendProvider`, `unsupported_conversation`) are unchanged and follow the kernel. No behaviour change.
+
 ## 0.12.1
 
 - The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.

@@ -1,13 +1,13 @@
 /**
- * Inbound message events for native facilitators (byte5ai/idaria#2043, spec
- * 2042 criterion 30): in a conversation an agent moderates, the kernel needs
+ * Inbound message events for native moderators (byte5ai/idaria#2043, spec
+ * 2042 criterion 30): in a chat an agent moderates, the kernel needs
  * what people write, with the author as Telegram states it. The kernel also
  * matches a typed answer to a question it posted as text by these events, so
  * each carries `replyToMessageId` (the Telegram `message_id` of the message
  * replied to) and `addressedToBot` (a mention, a command, a reply to the bot,
  * or a private chat).
  *
- * HOW MUCH the kernel is handed is its answer per bot and conversation
+ * HOW MUCH the kernel is handed is its answer per bot and chat
  * (`conversationDelivery`): `all` (every human message; the engine drives the
  * turns, the adapter starts none), `addressed` (what addresses the bot: a
  * mention, a command, a reply to the bot, a private chat; the ordinary turn

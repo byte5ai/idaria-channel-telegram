@@ -71,7 +71,7 @@ setup:
 
       ### 2. Public URL vs. long-polling
       - **Public HTTPS host**: set **Public HTTPS Base-URL** to the origin of
-        the kernel (e.g. `https://bot.example.com`), not of the web UI.
+        the kernel (e.g. `https://bot.example.com`), not of idaria Admin.
         Telegram delivers updates to `<base>/api/telegram/webhook`; grant the
         public paths `/api/telegram/webhook` and `/api/telegram/agent-bots` on
         the plugin page, or the kernel's session gate refuses them.
@@ -104,8 +104,8 @@ setup:
 
       ### 2. Public-URL vs. Long-Polling
       - **Öffentlicher HTTPS-Host**: **Public HTTPS Base-URL** auf die Origin
-        des Kernels setzen (z.B. `https://bot.example.com`), nicht die der
-        Web-UI. Telegram liefert Updates an `<base>/api/telegram/webhook`; gib
+        des Kernels setzen (z.B. `https://bot.example.com`), nicht die von
+        idaria Admin. Telegram liefert Updates an `<base>/api/telegram/webhook`; gib
         auf der Plugin-Seite die öffentlichen Pfade `/api/telegram/webhook` und
         `/api/telegram/agent-bots` frei, sonst weist die Session-Prüfung des
         Kernels sie ab.
@@ -126,7 +126,7 @@ setup:
     - key: "telegram_public_base_url"
       type: "string"
       label: "Public HTTPS Base-URL für den Webhook"
-      help: "Vollständige HTTPS-Origin, auf der der Kernel öffentlich erreichbar ist (z.B. `https://bot.example.com`), nicht die der Web-UI. Der Webhook braucht außerdem die Freigabe der öffentlichen Pfade `/api/telegram/webhook` und `/api/telegram/agent-bots` auf der Plugin-Seite. Telegram registriert den Webhook unter `<base>/api/telegram/webhook` mit dem konfigurierten Secret-Token. Leer lassen → Plugin nutzt Long-Polling (getUpdates) als Fallback — gut für lokale dev ohne ngrok/cloudflared."
+      help: "Vollständige HTTPS-Origin, auf der der Kernel öffentlich erreichbar ist (z.B. `https://bot.example.com`), nicht die von idaria Admin. Der Webhook braucht außerdem die Freigabe der öffentlichen Pfade `/api/telegram/webhook` und `/api/telegram/agent-bots` auf der Plugin-Seite. Telegram registriert den Webhook unter `<base>/api/telegram/webhook` mit dem konfigurierten Secret-Token. Leer lassen → Plugin nutzt Long-Polling (getUpdates) als Fallback — gut für lokale dev ohne ngrok/cloudflared."
       required: false
     - key: "dm_policy"
       type: "enum"

@@ -26,10 +26,10 @@ relationship to other integrations.
 |---|---|
 | Transport | Telegram Bot API directly (no third-party SDK) — webhook + optional long-polling fallback (`telegramBot.ts`) |
 | Output | One emitter for every message (`telegramEmitter.ts`): the SDK's plain-text renderer, HTML formatting from Markdown (`markdownToHtml.ts`), no buttons, reactions or footers |
-| Roster | Verified group audience (`telegramRoster.ts`) and the kernel-facing `ConversationRosterProvider` with an honest status (`conversationRoster.ts`) |
+| Roster | Verified group audience (`telegramRoster.ts`) and the kernel-facing `ChatRosterProvider` with an honest status (`chatRoster.ts`) |
 | Agent choice | Native `/agent` and `/agents` commands (`botCommands.ts`); the channel passes the text on, the resolver's agent carries them out (`agentResolution.ts`) |
 | Pace | Typing indicator, one acknowledgement for long work under the agent's name (SDK `runPacedTurn`) |
-| Agent posts | Conversation and targeted send providers (`telegramSend.ts`); the kernel posts cards (and polls in DMs) as text and matches typed answers, the plugin supplies message ids and `created` events (`conversationMessages.ts`); group polls go out as native Telegram polls (`telegramPolls.ts`) |
+| Agent posts | Chat and targeted send providers (`telegramSend.ts`); the kernel posts cards (and polls in DMs) as text and matches typed answers, the plugin supplies message ids and `created` events (`chatMessages.ts`); group polls go out as native Telegram polls (`telegramPolls.ts`) |
 | Moderation | Readiness per bot and group, the group's capability snapshot (`telegramReadiness.ts`), join/leave events (`membershipEvents.ts`) |
 | Pairing | Token-based account pairing (`pairingStore.ts`, `pairingTokens.ts`, `accountLinks.ts`). On a kernel with `CoreApi.channelIdentityLinks` (channel-sdk 0.3.19, idaria ADR-0225/ADR-0280, byte5ai/idaria#1995) the administrator picks an idaria account in the admin UI; the kernel checks the account and the administrator's session and issues a single-use link offer, and `/start <token>` lets the kernel link the Telegram sender to that account. Turns of a linked account then run as that account (its datasets, its `per_user` MCP tokens); memory stays per channel. Revoking the DM binding unlinks it in the kernel first. On an older kernel the pairing is a DM allow-list with a free-text note: turns run as the Telegram user and the welcome only says the account may chat. |
 | DM policy | `dmPolicyGuard.ts` |
@@ -164,14 +164,14 @@ Telegram reply to that message, or a message that addresses the bot when it is
 the only open question) becomes the same typed answer a card would carry. This
 plugin has no card code. What it provides for that:
 
-- A conversation send and a targeted send (DM) provider that declare
-  `asChannelKey` (and, on the conversation send, `reactions` and `poll`): no
+- A chat send and a targeted send (DM) provider that declare
+  `asChannelKey` (and, on the chat send, `reactions` and `poll`): no
   `card` (so the kernel posts it as text), no poll on the targeted send (a DM
-  to one person: the kernel posts it as text), no mentions. The conversation
+  to one person: the kernel posts it as text), no mentions. The chat
   send posts native polls into any chat it reaches, the bot's private chat
   with a person included. The `messageId` a send reports is the Telegram
   `message_id`; a reply points at it.
-- **Native polls** on the conversation send: the message text (with the hint
+- **Native polls** on the chat send: the message text (with the hint
   for a written ballot) goes out first, then a non-anonymous Telegram poll
   ([`sendPoll`](https://core.telegram.org/bots/api#sendpoll)); the poll's
   `message_id` is `cardMessageId`. A vote (`poll_answer`) reaches the kernel
@@ -195,11 +195,11 @@ plugin has no card code. What it provides for that:
   - Poll records are deleted when a poll is stopped or replaced, dropped
     after 30 days, and at most 20 open polls are kept per chat; a poll
     dropped for age or the cap is stopped on Telegram as well.
-- **Reactions instead of echoes** (spec 2043 §5.14): the conversation send
+- **Reactions instead of echoes** (spec 2043 §5.14): the chat send
   implements `react`, so a moderator records a contribution quietly with a
   👍 on the person's message instead of posting an echo. It calls the Bot API
   [`setMessageReaction`](https://core.telegram.org/bots/api#setmessagereaction)
-  with `chat_id` = the inbound event's `conversationId`, `message_id` = its
+  with `chat_id` = the inbound event's `chatId`, `message_id` = its
   `messageId` and `reaction: [{ type: 'emoji', emoji: '👍' }]`, as exactly the
   bot `asChannelKey` names (an unknown key is `not_permitted`; nothing is set
   through another bot), and only in a group that activated that bot or a
@@ -214,7 +214,7 @@ plugin has no card code. What it provides for that:
   addressed even with privacy mode on.
 - **A typed answer is not also a turn.** Where the channel would start a turn
   for a message (it addresses the bot, or a private chat), the plugin first
-  reports it with `reportConversationMessage` and waits at most 1.5 s. If the
+  reports it with `reportChatMessage` and waits at most 1.5 s. If the
   kernel consumed it as the answer to an open question, no turn starts: no
   typing, no acknowledgement, no agent answer. A slow or failing report, or a
   kernel without the method, means the turn runs as before.
@@ -232,7 +232,7 @@ plugin has no card code. What it provides for that:
 
 ### Native moderators (spec 2043 §6.4)
 
-A moderator (an agent of the blueprint `facilitator`) moderates a group as its own bot (a BotFather token on
+A moderator (an agent of the blueprint `moderator`) moderates a group as its own bot (a BotFather token on
 the agent's page, `tg:<botId>`). What the plugin gives the kernel for that:
 
 - **Readiness** per bot and group (`registerReadinessProvider`): `ready` when
@@ -240,10 +240,10 @@ the agent's page, `tg:<botId>`). What the plugin gives the kernel for that:
   every message. The kernel refuses a moderation until then and the
   moderator says in the chat what is missing (`app_not_installed`,
   `consent_missing`, `cannot_post`, `graph_error`, `no_identity`). A private
-  chat is `unsupported_conversation`.
+  chat is `unsupported_chat`.
 - **Capabilities** of an activated group (`registerMeetingSourceProvider`):
   a chat that takes text and poll answers and gives text and native polls.
-- **Membership events** (`emitConversationEvent`): `members_added` /
+- **Membership events** (`emitChatEvent`): `members_added` /
   `members_removed` from join and leave notices and `chat_member` updates,
   `bot_added` (with who added it) when a paired person adds the bot. Bots are
   left out; the same change seen twice (notice and update, or by two bots of
@@ -259,7 +259,7 @@ the agent's page, `tg:<botId>`). What the plugin gives the kernel for that:
 | Several agent bots in one group with privacy off | Every bot sees every bare `/command` | Use `/command@Bot` (see `/agent` above) |
 | Approval votes as polls | Telegram polls are single or multiple choice; only a kernel with `SendPoll.multipleAnswers` (plugin-api 1.84.0, idaria#2155) says which | With the flag: a multiple-answer poll. **On an older kernel every poll is single choice, so in an approval vote one tap replaces a written multi-option ballot**; there is no robust signal in the poll itself (the hint text is not one), so write several approvals instead of tapping |
 | Ranked and other votes as polls | Telegram has no ranked poll | The moderator posts no poll for them; the ballot is written in the chat |
-| Polls in a private chat | The targeted send (a DM to a person) declares no poll; the conversation send does | Targeted send: the kernel posts the question as numbered text, reply with the number. Conversation send into the bot's private chat: a native poll |
+| Polls in a private chat | The targeted send (a DM to a person) declares no poll; the chat send does | Targeted send: the kernel posts the question as numbered text, reply with the number. Chat send into the bot's private chat: a native poll |
 | Closing a poll when its step or the moderation ends | The kernel sends nothing for a poll on close (`updateCard` is for question cards, not polls), so the plugin cannot tell | A poll stays open until a newer round of the same step replaces it (then it is stopped). Taps in a closed step's poll are ignored by the moderator (`poll_answer_stale`); the moderator's result message says the vote is over |
 | Retracting a native vote | Telegram reports an empty answer | Not reported (the kernel has no form for "no answer"): the last ballot stays until it is changed |
 | Anonymous administrators | They vote as the chat, without a person | Not counted; vote as yourself or write the ballot |

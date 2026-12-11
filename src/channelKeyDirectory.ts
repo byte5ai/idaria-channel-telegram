@@ -1,5 +1,5 @@
 /**
- * The keys this channel routes on, for the administrator's `/operator/channels`
+ * The keys this channel routes on, for the administrator's `/admin/channels`
  * page (byte5ai/idaria#2001, SDK `ChannelKeyDirectory`, ADR-0135). Without a
  * directory the page listed no Telegram row, so an agent could not be bound
  * to a Telegram chat from the UI.
@@ -55,7 +55,7 @@ export function createTelegramChannelDirectory(deps: TelegramChannelDirectoryDep
 /**
  * Contribute `directory` to the kernel's registry (idaria ADR 0446). The
  * registry takes a directory only for a channel type this plugin holds; a
- * refusal answers `false` and costs the `/operator/channels` rows, not the
+ * refusal answers `false` and costs the `/admin/channels` rows, not the
  * activation. Any other error propagates.
  */
 export function registerChannelDirectory(registry: ChannelDirectoryRegistry, directory: ChannelKeyDirectory): boolean {

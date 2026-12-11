@@ -51,7 +51,7 @@ function mount(kernel: Kernel, uiAssetsPath: string, over: Partial<TelegramAdmin
     core: kernel.core,
     channelId: '@idaria/channel-telegram',
     routes: kernel.routes,
-    operatorAuth: {
+    adminSession: {
       hasValidSession: async (c) => c === COOKIE,
       sessionPrincipal: async (c) => (c === COOKIE ? { email: 'op@example.com' } : null),
     },
@@ -114,7 +114,7 @@ describe('mounting the Telegram admin surface', () => {
   });
 
   for (const [why, over] of [
-    ['the kernel resolves no administrator sessions', { operatorAuth: undefined }],
+    ['the kernel resolves no administrator sessions', { adminSession: undefined }],
     ['the bot has no username', { botIdentity: { id: 1 } }],
   ] as const) {
     it(`serves nothing when ${why}`, async () => {

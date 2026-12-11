@@ -106,7 +106,7 @@ async function withAdmin(
       pairingStore: store,
       pairingTokens: new PairingTokenRegistry(),
       identity: { username: 'ColleagueBot', id: 999 },
-      operatorOf: async () => ({ email: 'op@example.com' }),
+      adminOf: async () => ({ email: 'op@example.com' }),
       webhookMode: 'long-poll',
       dmPolicy: 'pairing',
       ...(links ? { accountLinks: links } : {}),

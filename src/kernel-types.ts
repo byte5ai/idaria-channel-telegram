@@ -12,9 +12,9 @@
  *
  * Post-S+7.5 cut: `ChatAgent.chat(…)` returns `SemanticAnswer` from
  * `@idaria/channel-sdk`; ChatTurnResult + DiagramAttachment /
- * FollowUpOption / PendingUserChoice / PendingSlotCard / VerifierResultSummary
+ * FollowUpOption / PendingClarifyingQuestion / PendingSlotCard / FactCheckResultSummary
  * shims are gone. Structural mirror covers only what Telegram still needs
- * from the kernel: ChatParticipants, TurnContext, ConversationHistory, and
+ * from the kernel: ChatParticipants, TurnContext, ChatHistory, and
  * the input-side `ChatTurnInput`.
  */
 import type {
@@ -80,10 +80,10 @@ export interface TurnContextModule {
 }
 
 // ---------------------------------------------------------------------------
-// Conversation history — mirror of src/services/conversationHistory.ts
+// Chat history — mirror of src/services/chatHistory.ts
 // ---------------------------------------------------------------------------
 
-export interface ConversationTurn {
+export interface ChatHistoryTurn {
   userMessage: string;
   assistantAnswer: string;
   /** Unix millis of the user message. */
@@ -95,9 +95,9 @@ export interface PendingTopicDecision {
   askedAt: number;
 }
 
-export interface ConversationHistoryStore {
-  get(scope: string): ConversationTurn[];
-  append(scope: string, turn: ConversationTurn): void;
+export interface ChatHistoryStore {
+  get(scope: string): ChatHistoryTurn[];
+  append(scope: string, turn: ChatHistoryTurn): void;
   resetTurns(scope: string): void;
   markPending(scope: string, pending: PendingTopicDecision): void;
   getPending(scope: string): PendingTopicDecision | undefined;
@@ -126,23 +126,23 @@ export interface ConversationHistoryStore {
  * only field that needed mirroring is the envelope.
  *
  * Telegram never fills `container`: the Bot API has no notion of an enclosing
- * workspace. A supergroup is a conversation, not a team, so the field stays
+ * workspace. A supergroup is a chat, not a team, so the field stays
  * absent and such a turn reaches its channel tier only — never a team tier
  * shared with another chat. See `telegramTurnOrigin` in telegramBot.ts.
  */
 export interface TurnOriginShim {
   /** Plugin/channel type token. Always `'telegram'` from this package. */
   readonly channelType: string;
-  /** Conversation scope of the turn — the existing #575 type. */
+  /** Chat scope of the turn — the existing #575 type. */
   readonly scope: ScopeId;
   /** Enclosing container when the platform supplies one. Telegram: never. */
   readonly container?: { readonly kind: 'team' | 'tenant'; readonly id: string };
   /** Speaking person — the existing #333 type. Audit only, not the axis key. */
   readonly principal?: Principal;
   /** Group or direct, as Telegram reports it (the chat type). */
-  readonly conversationType?: 'direct' | 'group';
-  /** The Bot API chat id, as subscriptions and posts address the conversation. */
-  readonly channelConversationId?: string;
+  readonly chatType?: 'direct' | 'group';
+  /** The Bot API chat id, as subscriptions and posts address the chat. */
+  readonly channelChatId?: string;
   /** The Bot API `message_id` this turn answers. */
   readonly messageId?: string;
   /**
@@ -190,8 +190,8 @@ export interface ChatTurnInput {
 /**
  * Channel-facing chat agent. `chat()` returns the SDK's SemanticAnswer.
  * Telegram doesn't consume `chatStream` (that's HTTP-dev-route territory),
- * so the shim omits it — the concrete kernel class (Orchestrator or
- * VerifierService) still implements both; the structural shim is narrower
+ * so the shim omits it — the concrete kernel class (AgentRuntime or
+ * FactCheckService) still implements both; the structural shim is narrower
  * than the real interface.
  */
 export interface ChatAgent {

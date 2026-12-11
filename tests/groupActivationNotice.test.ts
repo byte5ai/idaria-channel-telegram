@@ -17,7 +17,7 @@ describe('group activation notice', () => {
     const refusingDm = {
       ...base.client,
       sendMessage: async (p: Record<string, unknown>) => {
-        if (p['chat_id'] === 5) throw new Error("Forbidden: bot can't initiate conversation with a user (403)");
+        if (p['chat_id'] === 5) throw new Error("Forbidden: bot can't initiate chat with a user (403)");
         return (base.client.sendMessage as (q: Record<string, unknown>) => Promise<unknown>)(p);
       },
     };

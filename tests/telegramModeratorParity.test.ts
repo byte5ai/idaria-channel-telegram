@@ -4,26 +4,26 @@
  *  - readiness per bot and group, and the group's capability snapshot;
  *  - join / leave / bot_added events to the kernel, deduplicated;
  *  - native polls: posted non-anonymous, votes back as `card_answer`;
- *  - delivery per conversation: the mention gate is lifted only where a
+ *  - delivery per chat: the mention gate is lifted only where a
  *    moderation holds a subscription;
  *  - the fresh roster sees a join inside the cache lifetime.
  */
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import type { ConversationMembershipEvent, ConversationMessageEvent } from '@idaria/channel-sdk';
+import type { ChatMembershipEvent, ChatMessageEvent } from '@idaria/channel-sdk';
 import { InMemorySpeakerHistoryStore } from '@idaria/channel-sdk';
 import {
   GroupMemberTracker,
   PairingStore,
   TELEGRAM_ALLOWED_UPDATES,
-  TelegramConversationMessages,
-  TelegramConversationRosterProvider,
+  TelegramChatMessages,
+  TelegramChatRosterProvider,
   TelegramEmitter,
   TelegramMembershipEvents,
   TelegramPollStore,
   TelegramRosterProvider,
-  createTelegramConversationSend,
+  createTelegramChatSend,
   createTelegramMeetingSource,
   createTelegramReadinessProvider,
   type TelegramBotOptions,
@@ -116,7 +116,7 @@ describe('readiness of a bot in a group', () => {
   it('names what is missing: no bot, not activated, gone, a private chat, a platform error', async () => {
     const r = await readinessRig({});
     assert.equal((await r.readiness.check(String(GROUP), { asChannelKey: 'tg:1' })).missing[0]?.code, 'no_identity');
-    assert.equal((await r.readiness.check('4711', { asChannelKey: BOT_KEY })).missing[0]?.code, 'unsupported_conversation');
+    assert.equal((await r.readiness.check('4711', { asChannelKey: BOT_KEY })).missing[0]?.code, 'unsupported_chat');
     const off = await readinessRig({ activated: false });
     assert.equal((await off.readiness.check(String(GROUP), { asChannelKey: BOT_KEY })).missing[0]?.code, 'app_not_installed');
     const left = await readinessRig({ status: 'left' });
@@ -142,7 +142,7 @@ describe('readiness of a bot in a group', () => {
 // ── membership events ───────────────────────────────────────────────────────
 
 async function membershipRig(activated = true) {
-  const events: ConversationMembershipEvent[] = [];
+  const events: ChatMembershipEvent[] = [];
   let clock = 0;
   const membershipEvents = new TelegramMembershipEvents((e) => void events.push(e), () => clock);
   const h = harness({ membershipEvents, memberTracker: new GroupMemberTracker(memoryStore()) } as Partial<TelegramBotOptions>);
@@ -184,7 +184,7 @@ describe('membership events to the kernel', () => {
     assert.equal(r.events.length, 1);
     const event = r.events[0]!;
     assert.equal(event.kind, 'members_added');
-    assert.equal(event.conversationId, String(GROUP));
+    assert.equal(event.chatId, String(GROUP));
     assert.equal(event.channelType, 'telegram');
     assert.deepEqual(event.members, [{ kind: 'telegram-chat', id: '7', displayName: 'Anna' }]);
     assert.equal(event.occurredAt, new Date(1_700_000_000 * 1000).toISOString());
@@ -275,15 +275,15 @@ async function pollRig(opts: { sendPollFails?: boolean } = {}) {
     dmPolicy: 'open' as const,
     botKey: BOT_KEY,
   };
-  const send = createTelegramConversationSend((key) => (key === undefined || key === BOT_KEY ? deps : undefined));
-  const events: ConversationMessageEvent[] = [];
+  const send = createTelegramChatSend((key) => (key === undefined || key === BOT_KEY ? deps : undefined));
+  const events: ChatMessageEvent[] = [];
   let mode: Mode = 'all';
-  const conversationMessages = new TelegramConversationMessages(
-    { isAllMessagesSubscribed: () => mode === 'all', conversationDelivery: () => mode, emit: (e) => void events.push(e) },
+  const chatMessages = new TelegramChatMessages(
+    { isAllMessagesSubscribed: () => mode === 'all', chatDelivery: () => mode, emit: (e) => void events.push(e) },
     BOT_ID,
   );
   // A fresh store over the same files: the vote may come after a restart.
-  const h = harness({ conversationMessages, polls: new TelegramPollStore(store, BOT_ID) } as Partial<TelegramBotOptions>, files);
+  const h = harness({ chatMessages, polls: new TelegramPollStore(store, BOT_ID) } as Partial<TelegramBotOptions>, files);
   return { api, pollCalls, files, send, h, events, setMode: (m: Mode) => { mode = m; } };
 }
 
@@ -304,8 +304,8 @@ function pollAnswer(optionIds: number[], user: ReturnType<typeof person> | null 
 describe('native polls', () => {
   it('the text goes out first, then a non-anonymous single-choice poll; the poll is the card', async () => {
     const r = await pollRig();
-    const out = await r.send.sendToConversation(String(GROUP), { text: 'Which venue?\nVote in the poll or write A, B or C.', poll: POLL }, { asChannelKey: BOT_KEY });
-    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', cardMessageId: '500', conversationId: String(GROUP) });
+    const out = await r.send.sendToChat(String(GROUP), { text: 'Which venue?\nVote in the poll or write A, B or C.', poll: POLL }, { asChannelKey: BOT_KEY });
+    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', cardMessageId: '500', chatId: String(GROUP) });
     assert.equal(r.api.sent.length, 1, 'the text');
     assert.deepEqual(r.pollCalls[0], {
       chat_id: GROUP,
@@ -318,13 +318,13 @@ describe('native polls', () => {
 
   it('a vote reaches the kernel as card_answer with the kernel ids, also after a restart', async () => {
     const r = await pollRig();
-    await r.send.sendToConversation(String(GROUP), { text: 'Vote', poll: POLL }, { asChannelKey: BOT_KEY });
+    await r.send.sendToChat(String(GROUP), { text: 'Vote', poll: POLL }, { asChannelKey: BOT_KEY });
     await r.h.bot.handleUpdate(pollAnswer([1]));
     assert.equal(r.events.length, 1);
     const event = r.events[0]!;
     assert.equal(event.kind, 'card_answer');
     assert.equal(event.messageId, '500');
-    assert.equal(event.conversationId, String(GROUP));
+    assert.equal(event.chatId, String(GROUP));
     assert.equal(event.receivedByChannelKey, BOT_KEY);
     assert.deepEqual(event.author, { kind: 'telegram-chat', id: '7', displayName: 'Anna' });
     assert.deepEqual(event.cardAnswer, { cardId: 'step-1:1', value: { optionId: 'B' }, answererVerified: true });
@@ -333,7 +333,7 @@ describe('native polls', () => {
 
   it('a retracted vote, an anonymous admin, an unknown option or poll, and an unsubscribed chat report nothing', async () => {
     const r = await pollRig();
-    await r.send.sendToConversation(String(GROUP), { text: 'Vote', poll: POLL }, { asChannelKey: BOT_KEY });
+    await r.send.sendToChat(String(GROUP), { text: 'Vote', poll: POLL }, { asChannelKey: BOT_KEY });
     await r.h.bot.handleUpdate(pollAnswer([]));
     await r.h.bot.handleUpdate(pollAnswer([0], null));
     await r.h.bot.handleUpdate(pollAnswer([7]));
@@ -346,14 +346,14 @@ describe('native polls', () => {
   it('an invalid poll is refused and nothing is posted', async () => {
     const r = await pollRig();
     const options = Array.from({ length: 11 }, (_, i) => ({ id: `o${String(i)}`, label: `Option ${String(i)}` }));
-    const out = await r.send.sendToConversation(String(GROUP), { text: 'x', poll: { pollId: 'p', question: 'q', options } });
+    const out = await r.send.sendToChat(String(GROUP), { text: 'x', poll: { pollId: 'p', question: 'q', options } });
     assert.equal(out.outcome === 'unreachable' && out.code, 'channel_error');
     assert.equal(r.api.sent.length + r.pollCalls.length, 0);
   });
 
   it('long labels are clipped to Telegram limits (options are matched by index)', async () => {
     const r = await pollRig();
-    await r.send.sendToConversation(String(GROUP), {
+    await r.send.sendToChat(String(GROUP), {
       text: 'x',
       poll: { pollId: 'p', question: 'q'.repeat(400), options: [{ id: 'a', label: 'a'.repeat(150) }, { id: 'b', label: 'B' }] },
     });
@@ -364,25 +364,25 @@ describe('native polls', () => {
 
   it('a poll Telegram refuses leaves the text, which still takes written ballots', async () => {
     const r = await pollRig({ sendPollFails: true });
-    const out = await r.send.sendToConversation(String(GROUP), { text: 'Vote: write A, B or C', poll: POLL });
-    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', conversationId: String(GROUP) });
+    const out = await r.send.sendToChat(String(GROUP), { text: 'Vote: write A, B or C', poll: POLL });
+    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', chatId: String(GROUP) });
   });
 });
 
-// ── delivery per conversation ───────────────────────────────────────────────
+// ── delivery per chat ───────────────────────────────────────────────
 
-describe('delivery per conversation (acceptance: a vote without a mention)', () => {
+describe('delivery per chat (acceptance: a vote without a mention)', () => {
   it('is recorded in the moderated group; in another group the mention rules stay', async () => {
-    const events: ConversationMessageEvent[] = [];
-    const conversationMessages = new TelegramConversationMessages(
+    const events: ChatMessageEvent[] = [];
+    const chatMessages = new TelegramChatMessages(
       {
-        isAllMessagesSubscribed: (conversationId) => conversationId === String(GROUP),
-        conversationDelivery: (conversationId) => (conversationId === String(GROUP) ? 'all' : 'none'),
+        isAllMessagesSubscribed: (chatId) => chatId === String(GROUP),
+        chatDelivery: (chatId) => (chatId === String(GROUP) ? 'all' : 'none'),
         emit: (e) => void events.push(e),
       },
       BOT_ID,
     );
-    const h = harness({ conversationMessages } as Partial<TelegramBotOptions>);
+    const h = harness({ chatMessages } as Partial<TelegramBotOptions>);
     await h.pairingStore.putGroupActivation(activation(GROUP));
     await h.pairingStore.putGroupActivation(activation(OTHER_GROUP));
 
@@ -423,7 +423,7 @@ describe('fresh roster (acceptance: a join within the cache lifetime)', () => {
     } as unknown as ConstructorParameters<typeof TelegramRosterProvider>[0];
     const pairingStore = new PairingStore(store);
     await pairingStore.putGroupActivation(activation(GROUP));
-    const roster = new TelegramConversationRosterProvider({
+    const roster = new TelegramChatRosterProvider({
       roster: new TelegramRosterProvider(api, tracker, BOT_ID),
       pairingStore,
       bot: { id: BOT_ID, username: BOT_USERNAME },

@@ -1,5 +1,5 @@
 /**
- * The Telegram conversation roster for the kernel (`ConversationRosterProvider`,
+ * The Telegram chat roster for the kernel (`ChatRosterProvider`,
  * spec 2042 §5.11 audience floor, issue #7).
  *
  * The kernel asks "who is in this chat?" before it lets an agent use
@@ -23,11 +23,11 @@
  */
 
 import type {
-  ConversationParticipant,
-  ConversationRoster,
-  ConversationRosterProvider,
-  ConversationRosterRequest,
-  ConversationRosterStatus,
+  ChatRosterMember,
+  ChatRoster,
+  ChatRosterProvider,
+  ChatRosterRequest,
+  ChatRosterStatus,
 } from '@idaria/channel-sdk';
 
 import type { ChatParticipant } from './kernel-types.js';
@@ -36,31 +36,31 @@ import type { RosterSnapshot, TelegramRosterProvider } from './telegramRoster.js
 
 const TELEGRAM_USER_KIND = 'telegram-chat';
 
-export interface TelegramConversationRosterDeps {
+export interface TelegramChatRosterDeps {
   readonly roster: Pick<TelegramRosterProvider, 'audience' | 'invalidate'>;
   readonly pairingStore: Pick<PairingStore, 'getGroupActivation'>;
   readonly bot: { readonly id: number; readonly username: string };
   readonly now?: () => Date;
 }
 
-export class TelegramConversationRosterProvider implements ConversationRosterProvider {
+export class TelegramChatRosterProvider implements ChatRosterProvider {
   readonly channelType = 'telegram';
 
-  constructor(private readonly deps: TelegramConversationRosterDeps) {}
+  constructor(private readonly deps: TelegramChatRosterDeps) {}
 
   async getRoster(
-    conversationId: string,
-    opts?: ConversationRosterRequest,
-  ): Promise<ConversationRoster | undefined> {
-    if (opts?.asChannelKey !== undefined && !this.isOwnIdentity(opts.asChannelKey)) return undefined;
-    const chatId = parseChatId(conversationId);
+    kernelChatId: string,
+    opts?: ChatRosterRequest,
+  ): Promise<ChatRoster | undefined> {
+    if (opts?.asChannelKey !== undefined && !this.isOwnBot(opts.asChannelKey)) return undefined;
+    const chatId = parseChatId(kernelChatId);
     if (chatId === undefined) return undefined;
     const self = this.self();
 
     // A positive chat id is a private chat: the person and this bot.
     if (chatId > 0) {
       return {
-        conversationType: 'direct',
+        chatType: 'direct',
         participants: [{ userRef: { kind: TELEGRAM_USER_KIND, id: String(chatId) } }],
         self,
         partial: false,
@@ -75,10 +75,10 @@ export class TelegramConversationRosterProvider implements ConversationRosterPro
     return this.groupRoster(snapshot, self);
   }
 
-  private groupRoster(snapshot: RosterSnapshot, self: ConversationParticipant): ConversationRoster {
+  private groupRoster(snapshot: RosterSnapshot, self: ChatRosterMember): ChatRoster {
     const status = statusOf(snapshot);
     return {
-      conversationType: 'group',
+      chatType: 'group',
       participants: snapshot.participants.map(toParticipant),
       self,
       partial: status !== 'complete',
@@ -88,7 +88,7 @@ export class TelegramConversationRosterProvider implements ConversationRosterPro
     };
   }
 
-  private self(): ConversationParticipant {
+  private self(): ChatRosterMember {
     return {
       userRef: {
         kind: TELEGRAM_USER_KIND,
@@ -100,7 +100,7 @@ export class TelegramConversationRosterProvider implements ConversationRosterPro
   }
 
   /** The bot key `tg:<botId>` (spec 2042 §5.3), the one form the kernel asks with. */
-  private isOwnIdentity(channelKey: string): boolean {
+  private isOwnBot(channelKey: string): boolean {
     return channelKey.trim().toLowerCase() === `tg:${String(this.deps.bot.id)}`;
   }
 
@@ -121,12 +121,12 @@ const STATUS_DETAIL: Readonly<Record<'partial' | 'unknown', string>> = {
   unknown: 'Telegram returned no members this bot could read.',
 };
 
-function statusOf(snapshot: RosterSnapshot): ConversationRosterStatus {
+function statusOf(snapshot: RosterSnapshot): ChatRosterStatus {
   if (snapshot.complete) return 'complete';
   return snapshot.participants.length > 0 ? 'partial' : 'unknown';
 }
 
-function toParticipant(p: ChatParticipant): ConversationParticipant {
+function toParticipant(p: ChatParticipant): ChatRosterMember {
   const id = p.channelUserId.replace(/^telegram:/, '');
   return {
     userRef: { kind: TELEGRAM_USER_KIND, id, displayName: p.displayName },
@@ -136,8 +136,8 @@ function toParticipant(p: ChatParticipant): ConversationParticipant {
 }
 
 /** `-100123` or `telegram:-100123`; anything else is not a Telegram chat. */
-function parseChatId(conversationId: string): number | undefined {
-  const raw = conversationId.replace(/^telegram:/, '').trim();
+function parseChatId(chatId: string): number | undefined {
+  const raw = chatId.replace(/^telegram:/, '').trim();
   if (!/^-?\d+$/.test(raw)) return undefined;
   const id = Number(raw);
   return Number.isSafeInteger(id) ? id : undefined;

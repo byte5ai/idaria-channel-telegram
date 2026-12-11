@@ -46,7 +46,7 @@ function fleet() {
 const texts = (api: ReturnType<typeof recordingApi>): string[] => api.sent.map((s) => String(s.params['text']));
 
 describe('routines scope per turn', () => {
-  it("files the conversation and, on an agent's own bot, that bot", () => {
+  it("files the chat and, on an agent's own bot, that bot", () => {
     const seen: unknown[] = [];
     const routines = {
       beginRoutineTurn: (info: unknown) => {
@@ -57,8 +57,8 @@ describe('routines scope per turn', () => {
     createTelegramRoutineTurn(routines as never, CHANNEL_ID, MIRA_KEY)({ userId: 'telegram:42', chatId: 42 });
     createTelegramRoutineTurn(routines as never, CHANNEL_ID, undefined)({ userId: 'telegram:42', chatId: -100777 });
     assert.deepEqual(seen, [
-      { userId: 'telegram:42', channel: 'telegram', conductorBinding: false, conversationRef: { kind: 'channel', channelId: CHANNEL_ID, conversationId: '42', asChannelKey: MIRA_KEY } },
-      { userId: 'telegram:42', channel: 'telegram', conductorBinding: false, conversationRef: { kind: 'channel', channelId: CHANNEL_ID, conversationId: '-100777' } },
+      { userId: 'telegram:42', channel: 'telegram', conductorBinding: false, chatRef: { kind: 'channel', channelId: CHANNEL_ID, chatId: '42', asChannelKey: MIRA_KEY } },
+      { userId: 'telegram:42', channel: 'telegram', conductorBinding: false, chatRef: { kind: 'channel', channelId: CHANNEL_ID, chatId: '-100777' } },
     ]);
   });
 
@@ -99,14 +99,14 @@ describe('routines scope per turn', () => {
 describe('proactive send', () => {
   it("goes out through the agent's own bot, without a name line", async () => {
     const f = fleet();
-    await f.send({ kind: 'channel', channelId: CHANNEL_ID, conversationId: '42', asChannelKey: MIRA_KEY }, { text: 'Dein Bericht ist fertig.', speaker: speakerA });
+    await f.send({ kind: 'channel', channelId: CHANNEL_ID, chatId: '42', asChannelKey: MIRA_KEY }, { text: 'Dein Bericht ist fertig.', speaker: speakerA });
     assert.deepEqual(texts(f.mira.api), ['Dein Bericht ist fertig.']);
     assert.equal(f.shared.api.sent.length, 0);
   });
 
   it("goes out through the installation's bot, named like an answer when the speaker changes", async () => {
     const f = fleet();
-    const viaShared = { kind: 'channel', channelId: CHANNEL_ID, conversationId: '42' };
+    const viaShared = { kind: 'channel', channelId: CHANNEL_ID, chatId: '42' };
     await f.send(viaShared, { text: 'Dein Bericht ist fertig.', speaker: speakerA });
     await f.send(viaShared, { text: 'Die Rechnung ist raus.', speaker: speakerB });
     assert.equal(f.mira.api.sent.length, 0);
@@ -118,7 +118,7 @@ describe('proactive send', () => {
 
   it("an agent's own bot never shows a name line, even when the speaker changes", async () => {
     const f = fleet();
-    const viaMira = { kind: 'channel', conversationId: '42', asChannelKey: MIRA_KEY };
+    const viaMira = { kind: 'channel', chatId: '42', asChannelKey: MIRA_KEY };
     await f.send(viaMira, { text: 'Eins.', speaker: speakerA });
     await f.send(viaMira, { text: 'Zwei.', speaker: speakerB });
     assert.deepEqual(texts(f.mira.api), ['Eins.', 'Zwei.']);
@@ -127,7 +127,7 @@ describe('proactive send', () => {
   it('a bot that does not run here is an error, never another bot', async () => {
     const f = fleet();
     await assert.rejects(
-      f.send({ kind: 'channel', conversationId: '42', asChannelKey: 'tg:4242' }, { text: 'x', speaker: speakerA }),
+      f.send({ kind: 'channel', chatId: '42', asChannelKey: 'tg:4242' }, { text: 'x', speaker: speakerA }),
       /no Telegram bot 'tg:4242'/,
     );
     assert.equal(f.shared.api.sent.length + f.mira.api.sent.length, 0);
@@ -136,22 +136,35 @@ describe('proactive send', () => {
   it('a group that did not activate the bot is not posted to', async () => {
     const f = fleet();
     await assert.rejects(
-      f.send({ kind: 'channel', conversationId: '-100777', asChannelKey: MIRA_KEY }, { text: 'x', speaker: speakerA }),
+      f.send({ kind: 'channel', chatId: '-100777', asChannelKey: MIRA_KEY }, { text: 'x', speaker: speakerA }),
       /not activated/,
     );
   });
 
   it('"nothing to report" is dropped; a kernel text without a speaker goes out as a notice', async () => {
     const f = fleet();
-    await f.send({ kind: 'channel', conversationId: '42', asChannelKey: MIRA_KEY }, { text: 'NO_REPLY', speaker: speakerA });
+    await f.send({ kind: 'channel', chatId: '42', asChannelKey: MIRA_KEY }, { text: 'NO_REPLY', speaker: speakerA });
     assert.equal(f.mira.api.sent.length, 0);
-    await f.send({ kind: 'channel', conversationId: '42', asChannelKey: MIRA_KEY }, { text: 'Freigabe nötig.' });
+    await f.send({ kind: 'channel', chatId: '42', asChannelKey: MIRA_KEY }, { text: 'Freigabe nötig.' });
     assert.equal(f.mira.api.sent.length, 1);
   });
 
   it('reads only Telegram chats from a ref', () => {
-    assert.deepEqual(parseDeliveryRef({ conversationId: '42', asChannelKey: ' TG:7 ' }), { chatId: 42, asChannelKey: 'tg:7' });
-    assert.equal(parseDeliveryRef({ conversationId: 'C0ABC' }), undefined);
+    assert.deepEqual(parseDeliveryRef({ chatId: '42', asChannelKey: ' TG:7 ' }), { chatId: 42, asChannelKey: 'tg:7' });
+    assert.equal(parseDeliveryRef({ chatId: 'C0ABC' }), undefined);
     assert.equal(parseDeliveryRef(undefined), undefined);
+  });
+
+  it('delivers to a reference the kernel migrated from `conversationId` to `chatId` (byte5ai/idaria#2978)', async () => {
+    // What plugin 0.12.1 stored: { kind, channelId, conversationId, asChannelKey }.
+    // The kernel's migration renamed the one key and left the rest alone.
+    const migrated = { kind: 'channel', channelId: CHANNEL_ID, chatId: '42', asChannelKey: MIRA_KEY };
+    assert.deepEqual(parseDeliveryRef(migrated), { chatId: 42, asChannelKey: MIRA_KEY });
+    const f = fleet();
+    await f.send(migrated, { text: 'Erinnerung.', speaker: speakerA });
+    assert.deepEqual(texts(f.mira.api), ['Erinnerung.']);
+    assert.equal(f.shared.api.sent.length, 0);
+    // A reference that was not migrated names no chat any more: nothing is guessed.
+    assert.equal(parseDeliveryRef({ kind: 'channel', channelId: CHANNEL_ID, conversationId: '42' }), undefined);
   });
 });

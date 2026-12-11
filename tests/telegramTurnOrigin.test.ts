@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { formatSessionScope, unsharedConversationScope } from '@idaria/channel-sdk';
+import { formatSessionScope, unsharedChatScope } from '@idaria/channel-sdk';
 import { TELEGRAM_CHANNEL_TYPE, telegramTurnOrigin } from '@idaria/channel-telegram';
 
 /**
@@ -21,14 +21,14 @@ import { TELEGRAM_CHANNEL_TYPE, telegramTurnOrigin } from '@idaria/channel-teleg
  * The assertions are therefore about the MAPPING, not about the tiers:
  *
  *  - a `private` chat produces a `personal` scope keyed on the human
- *  - `group` / `supergroup` / `channel` keep the conversation scope
+ *  - `group` / `supergroup` / `channel` keep the chat scope
  *  - no Telegram turn ever carries a container
  *
  * ## The scope the adapter passes in is the one it renders `sessionScope` from
  *
- * `runTurn` builds a single `ScopeId` via `unsharedConversationScope` and hands
+ * `runTurn` builds a single `ScopeId` via `unsharedChatScope` and hands
  * the SAME value to `formatSessionScope` and to `telegramTurnOrigin`. These
- * tests rebuild it the same way rather than hand-spelling conversation ids, so a
+ * tests rebuild it the same way rather than hand-spelling chat ids, so a
  * change to the scope derivation shows up here instead of silently splitting the
  * origin away from the session scope.
  *
@@ -38,7 +38,7 @@ import { TELEGRAM_CHANNEL_TYPE, telegramTurnOrigin } from '@idaria/channel-teleg
 
 /** Rebuild the scope exactly as `runTurn` does, from a Telegram chat id. */
 const scopeForChat = (chatId: number) =>
-  unsharedConversationScope({ scope: `telegram:${String(chatId)}` });
+  unsharedChatScope({ scope: `telegram:${String(chatId)}` });
 
 describe('W5 telegramTurnOrigin — private chat', () => {
   it('names the PERSON, not the chat window', () => {
@@ -47,7 +47,7 @@ describe('W5 telegramTurnOrigin — private chat', () => {
     // sender is what makes it the person's tier.
     const origin = telegramTurnOrigin({
       chatType: 'private',
-      conversationScope: scopeForChat(12345),
+      chatScope: scopeForChat(12345),
       fromId: 12345,
     });
 
@@ -62,7 +62,7 @@ describe('W5 telegramTurnOrigin — private chat', () => {
     // depending on which field a caller reached for.
     const origin = telegramTurnOrigin({
       chatType: 'private',
-      conversationScope: scopeForChat(777),
+      chatScope: scopeForChat(777),
       fromId: 777,
     });
 
@@ -72,48 +72,48 @@ describe('W5 telegramTurnOrigin — private chat', () => {
   it('keeps two people in their own private trees', () => {
     const alice = telegramTurnOrigin({
       chatType: 'private',
-      conversationScope: scopeForChat(111),
+      chatScope: scopeForChat(111),
       fromId: 111,
     });
     const bob = telegramTurnOrigin({
       chatType: 'private',
-      conversationScope: scopeForChat(222),
+      chatScope: scopeForChat(222),
       fromId: 222,
     });
 
     assert.notDeepEqual(alice.scope, bob.scope);
   });
 
-  it('falls back to the conversation scope when the sender cannot be named', () => {
+  it('falls back to the chat scope when the sender cannot be named', () => {
     // NOT a hole — a private chat id is already per-person, so the turn stays
     // isolated; it just cannot be recognised as the same person from elsewhere.
     // The alternative, `personal:`, would be one bucket every anonymous private
     // turn shares.
     const origin = telegramTurnOrigin({
       chatType: 'private',
-      conversationScope: scopeForChat(12345),
+      chatScope: scopeForChat(12345),
     });
 
-    assert.deepEqual(origin.scope, { kind: 'conversation', conversationId: 'telegram:12345' });
+    assert.deepEqual(origin.scope, { kind: 'chat', chatId: 'telegram:12345' });
     assert.equal(origin.principal, undefined);
   });
 });
 
 describe('W5 telegramTurnOrigin — group and supergroup', () => {
   for (const chatType of ['group', 'supergroup'] as const) {
-    it(`gives a ${chatType} its conversation scope and NO container`, () => {
-      // Telegram has no enclosing workspace: a supergroup is a conversation, not
+    it(`gives a ${chatType} its chat scope and NO container`, () => {
+      // Telegram has no enclosing workspace: a supergroup is a chat, not
       // a team. An absent container is the accurate statement, and it is what
       // keeps a Telegram turn off the team tier entirely.
       const origin = telegramTurnOrigin({
         chatType,
-        conversationScope: scopeForChat(-1001234567890),
+        chatScope: scopeForChat(-1001234567890),
         fromId: 42,
       });
 
       assert.deepEqual(origin.scope, {
-        kind: 'conversation',
-        conversationId: 'telegram:-1001234567890',
+        kind: 'chat',
+        chatId: 'telegram:-1001234567890',
       });
       assert.equal(origin.container, undefined);
     });
@@ -122,11 +122,11 @@ describe('W5 telegramTurnOrigin — group and supergroup', () => {
   it('does not turn a group into a personal chat just because a sender is named', () => {
     const origin = telegramTurnOrigin({
       chatType: 'supergroup',
-      conversationScope: scopeForChat(-1001234567890),
+      chatScope: scopeForChat(-1001234567890),
       fromId: 42,
     });
 
-    assert.equal(origin.scope.kind, 'conversation');
+    assert.equal(origin.scope.kind, 'chat');
   });
 
   it('keeps two supergroups apart — negative ids stay verbatim', () => {
@@ -134,11 +134,11 @@ describe('W5 telegramTurnOrigin — group and supergroup', () => {
     // identity. Dropping or normalising it would merge two chats into one tree.
     const first = telegramTurnOrigin({
       chatType: 'supergroup',
-      conversationScope: scopeForChat(-1001234567890),
+      chatScope: scopeForChat(-1001234567890),
     });
     const second = telegramTurnOrigin({
       chatType: 'supergroup',
-      conversationScope: scopeForChat(1001234567890),
+      chatScope: scopeForChat(1001234567890),
     });
 
     assert.notDeepEqual(first.scope, second.scope);
@@ -146,26 +146,26 @@ describe('W5 telegramTurnOrigin — group and supergroup', () => {
     assert.equal(formatSessionScope(second.scope), 'telegram:1001234567890');
   });
 
-  it('treats a broadcast channel as a conversation, never as a container', () => {
-    // A broadcast `channel` is an audience, not a workspace. Conversation scope
+  it('treats a broadcast channel as a chat, never as a container', () => {
+    // A broadcast `channel` is an audience, not a workspace. Chat scope
     // is both accurate and the narrower of the two options.
     const origin = telegramTurnOrigin({
       chatType: 'channel',
-      conversationScope: scopeForChat(-1009999999999),
+      chatScope: scopeForChat(-1009999999999),
     });
 
-    assert.equal(origin.scope.kind, 'conversation');
+    assert.equal(origin.scope.kind, 'chat');
     assert.equal(origin.container, undefined);
   });
 });
 
 describe('W5 telegramTurnOrigin — the origin never disagrees with the session scope', () => {
   it('re-emits the scope `runTurn` renders as `sessionScope` for group turns', () => {
-    // Two spellings of one conversation would key two different context trees.
-    const conversationScope = scopeForChat(-100777);
-    const origin = telegramTurnOrigin({ chatType: 'group', conversationScope });
+    // Two spellings of one chat would key two different context trees.
+    const chatScope = scopeForChat(-100777);
+    const origin = telegramTurnOrigin({ chatType: 'group', chatScope });
 
-    assert.equal(formatSessionScope(origin.scope), formatSessionScope(conversationScope));
+    assert.equal(formatSessionScope(origin.scope), formatSessionScope(chatScope));
   });
 });
 
@@ -175,7 +175,7 @@ describe('W5 telegramTurnOrigin — channel type and principal', () => {
     // silently make every Telegram turn context-free.
     const origin = telegramTurnOrigin({
       chatType: 'group',
-      conversationScope: scopeForChat(-100777),
+      chatScope: scopeForChat(-100777),
     });
 
     assert.equal(origin.channelType, 'telegram');
@@ -188,7 +188,7 @@ describe('W5 telegramTurnOrigin — channel type and principal', () => {
     // the SDK reads the SCOPE for the tier, never the principal.
     const origin = telegramTurnOrigin({
       chatType: 'private',
-      conversationScope: scopeForChat(12345),
+      chatScope: scopeForChat(12345),
       fromId: 12345,
     });
 
@@ -199,7 +199,7 @@ describe('W5 telegramTurnOrigin — channel type and principal', () => {
   it('omits the principal rather than inventing an unmatched one', () => {
     const origin = telegramTurnOrigin({
       chatType: 'group',
-      conversationScope: scopeForChat(-100777),
+      chatScope: scopeForChat(-100777),
     });
 
     assert.equal(origin.principal, undefined);
@@ -208,15 +208,15 @@ describe('W5 telegramTurnOrigin — channel type and principal', () => {
 
 describe('W5 telegramTurnOrigin — fail-closed inputs', () => {
   it('inherits the unshared-scope guarantee for an unresolvable chat', () => {
-    // `unsharedConversationScope` refuses to land two callers in one bucket.
+    // `unsharedChatScope` refuses to land two callers in one bucket.
     // The origin inherits that, so two unresolvable turns never share a tier.
     const first = telegramTurnOrigin({
       chatType: 'group',
-      conversationScope: unsharedConversationScope({ scope: undefined, uniqueSuffix: 'upd-1' }),
+      chatScope: unsharedChatScope({ scope: undefined, uniqueSuffix: 'upd-1' }),
     });
     const second = telegramTurnOrigin({
       chatType: 'group',
-      conversationScope: unsharedConversationScope({ scope: undefined, uniqueSuffix: 'upd-2' }),
+      chatScope: unsharedChatScope({ scope: undefined, uniqueSuffix: 'upd-2' }),
     });
 
     assert.notDeepEqual(first.scope, second.scope);
@@ -227,7 +227,7 @@ describe('W5 telegramTurnOrigin — fail-closed inputs', () => {
     // fail-closed decision lives in exactly one place, the SDK.
     const origin = telegramTurnOrigin({
       chatType: 'group',
-      conversationScope: { kind: 'unscoped', reason: 'shared', token: 'unknown' },
+      chatScope: { kind: 'unscoped', reason: 'shared', token: 'unknown' },
     });
 
     assert.equal(origin.scope.kind, 'unscoped');

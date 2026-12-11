@@ -14,15 +14,15 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import type { ConversationMembershipEvent, ConversationMessageEvent } from '@idaria/channel-sdk';
+import type { ChatMembershipEvent, ChatMessageEvent } from '@idaria/channel-sdk';
 import { InMemorySpeakerHistoryStore } from '@idaria/channel-sdk';
 import {
   PairingStore,
-  TelegramConversationMessages,
+  TelegramChatMessages,
   TelegramEmitter,
   TelegramMembershipEvents,
   TelegramPollStore,
-  createTelegramConversationSend,
+  createTelegramChatSend,
   createTelegramMeetingSource,
   createTelegramReadinessProvider,
   type PostedPoll,
@@ -76,15 +76,15 @@ async function rig(opts: { sendPollFails?: boolean; stopPollFails?: boolean } = 
     dmPolicy: 'open' as const,
     botKey: BOT_KEY,
   };
-  const send = createTelegramConversationSend((key) => (key === undefined || key === BOT_KEY ? deps : undefined));
-  const events: ConversationMessageEvent[] = [];
-  const conversationMessages = new TelegramConversationMessages(
-    { isAllMessagesSubscribed: () => true, conversationDelivery: () => 'all', emit: (e) => void events.push(e) },
+  const send = createTelegramChatSend((key) => (key === undefined || key === BOT_KEY ? deps : undefined));
+  const events: ChatMessageEvent[] = [];
+  const chatMessages = new TelegramChatMessages(
+    { isAllMessagesSubscribed: () => true, chatDelivery: () => 'all', emit: (e) => void events.push(e) },
     BOT_ID,
   );
-  const h = harness({ conversationMessages, polls: new TelegramPollStore(store, BOT_ID) } as Partial<TelegramBotOptions>, files);
+  const h = harness({ chatMessages, polls: new TelegramPollStore(store, BOT_ID) } as Partial<TelegramBotOptions>, files);
   const post = (pollId: string, extra: Record<string, unknown> = {}) =>
-    send.sendToConversation(String(GROUP), { text: 'Vote', poll: { pollId, question: 'Which venue?', options: OPTIONS, ...extra } }, { asChannelKey: BOT_KEY });
+    send.sendToChat(String(GROUP), { text: 'Vote', poll: { pollId, question: 'Which venue?', options: OPTIONS, ...extra } }, { asChannelKey: BOT_KEY });
   return { api, pollCalls, stopCalls, files, polls, post, h, events };
 }
 
@@ -151,7 +151,7 @@ describe('a poll Telegram refuses', () => {
   it('is followed by the options as text, and reported without cardMessageId', async () => {
     const r = await rig({ sendPollFails: true });
     const out = await r.post('step-1:1');
-    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', conversationId: String(GROUP) });
+    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', chatId: String(GROUP) });
     assert.equal(r.api.sent.length, 2, 'the text, then the options');
     const fallback = String(r.api.sent[1]?.params['text'] ?? '');
     assert.match(fallback, /A — Berlin/);
@@ -161,9 +161,9 @@ describe('a poll Telegram refuses', () => {
 
 describe('one person\'s poll answers keep their order', () => {
   it('a slow first lookup is not overtaken by the second answer', async () => {
-    const events: ConversationMessageEvent[] = [];
-    const conversationMessages = new TelegramConversationMessages(
-      { isAllMessagesSubscribed: () => true, conversationDelivery: () => 'all', emit: (e) => void events.push(e) },
+    const events: ChatMessageEvent[] = [];
+    const chatMessages = new TelegramChatMessages(
+      { isAllMessagesSubscribed: () => true, chatDelivery: () => 'all', emit: (e) => void events.push(e) },
       BOT_ID,
     );
     const poll: PostedPoll = {
@@ -178,7 +178,7 @@ describe('one person\'s poll answers keep their order', () => {
         return poll;
       },
     };
-    const h = harness({ conversationMessages, polls } as Partial<TelegramBotOptions>);
+    const h = harness({ chatMessages, polls } as Partial<TelegramBotOptions>);
     await Promise.all([h.bot.handleUpdate(pollAnswer([0])), h.bot.handleUpdate(pollAnswer([1]))]);
     assert.deepEqual(events.map((e) => e.cardAnswer?.value), [{ optionId: 'A' }, { optionId: 'B' }]);
   });
@@ -230,7 +230,7 @@ describe('poll records are bounded', () => {
 
 describe('membership dedupe after a failed emit', () => {
   it('a change whose emit threw goes out with the next copy', async () => {
-    const events: ConversationMembershipEvent[] = [];
+    const events: ChatMembershipEvent[] = [];
     let isFailing = true;
     const membership = new TelegramMembershipEvents((e) => {
       if (isFailing) throw new Error('kernel down');

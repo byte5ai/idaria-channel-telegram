@@ -36,25 +36,25 @@ export class PersistentSpeakerHistoryStore implements SpeakerHistoryStore {
 
   constructor(private readonly memory: MemoryStoreShim) {}
 
-  get(conversationKey: string): { agentIds: ReadonlySet<string>; lastAgentId?: string } | undefined {
-    return this.cache.get(conversationKey);
+  get(chatKey: string): { agentIds: ReadonlySet<string>; lastAgentId?: string } | undefined {
+    return this.cache.get(chatKey);
   }
 
-  record(conversationKey: string, agentId: string): void {
-    const previous = this.cache.get(conversationKey);
+  record(chatKey: string, agentId: string): void {
+    const previous = this.cache.get(chatKey);
     const entry: Entry = {
       agentIds: new Set([...(previous?.agentIds ?? []), agentId]),
       lastAgentId: agentId,
     };
-    this.cache.set(conversationKey, entry);
-    this.writes = this.writes.then(() => this.persist(conversationKey, entry));
+    this.cache.set(chatKey, entry);
+    this.writes = this.writes.then(() => this.persist(chatKey, entry));
   }
 
   /** Read the stored history of a chat into memory (once). */
-  async hydrate(conversationKey: string): Promise<void> {
-    if (this.hydrated.has(conversationKey)) return;
-    this.hydrated.add(conversationKey);
-    const path = historyPath(conversationKey);
+  async hydrate(chatKey: string): Promise<void> {
+    if (this.hydrated.has(chatKey)) return;
+    this.hydrated.add(chatKey);
+    const path = historyPath(chatKey);
     try {
       if (!(await this.memory.fileExists(path))) return;
       const stored = JSON.parse(await this.memory.readFile(path)) as StoredEntry;
@@ -63,9 +63,9 @@ export class PersistentSpeakerHistoryStore implements SpeakerHistoryStore {
         ...(stored.lastAgentId ? { lastAgentId: stored.lastAgentId } : {}),
       };
       // A record made while the read was in flight is newer than the file.
-      const live = this.cache.get(conversationKey);
+      const live = this.cache.get(chatKey);
       this.cache.set(
-        conversationKey,
+        chatKey,
         live
           ? {
               agentIds: new Set([...fromDisk.agentIds, ...live.agentIds]),
@@ -77,7 +77,7 @@ export class PersistentSpeakerHistoryStore implements SpeakerHistoryStore {
       // An unreadable file only costs a possibly missing name line after a
       // change; the next answer rebuilds the history.
       console.warn(
-        `[telegram] speaker history of ${conversationKey} unreadable: ${errorMessage(err)}`,
+        `[telegram] speaker history of ${chatKey} unreadable: ${errorMessage(err)}`,
       );
     }
   }
@@ -87,8 +87,8 @@ export class PersistentSpeakerHistoryStore implements SpeakerHistoryStore {
     await this.writes;
   }
 
-  private async persist(conversationKey: string, entry: Entry): Promise<void> {
-    const path = historyPath(conversationKey);
+  private async persist(chatKey: string, entry: Entry): Promise<void> {
+    const path = historyPath(chatKey);
     const body = JSON.stringify(
       { agentIds: [...entry.agentIds], lastAgentId: entry.lastAgentId },
       null,
@@ -102,14 +102,14 @@ export class PersistentSpeakerHistoryStore implements SpeakerHistoryStore {
       }
     } catch (err) {
       console.warn(
-        `[telegram] speaker history of ${conversationKey} not persisted: ${errorMessage(err)}`,
+        `[telegram] speaker history of ${chatKey} not persisted: ${errorMessage(err)}`,
       );
     }
   }
 }
 
-function historyPath(conversationKey: string): string {
-  const safe = conversationKey.replace(/[^0-9A-Za-z:-]/g, '_').replace(/:/g, '_');
+function historyPath(chatKey: string): string {
+  const safe = chatKey.replace(/[^0-9A-Za-z:-]/g, '_').replace(/:/g, '_');
   return `${DIR}/${safe}.json`;
 }
 

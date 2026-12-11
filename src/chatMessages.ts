@@ -8,10 +8,10 @@
  * or a private chat).
  *
  * HOW MUCH the kernel is handed is its answer per bot and chat
- * (`conversationDelivery`): `all` (every human message; the engine drives the
+ * (`chatDelivery`): `all` (every human message; the engine drives the
  * turns, the adapter starts none), `addressed` (what addresses the bot: a
  * mention, a command, a reply to the bot, a private chat; the ordinary turn
- * still runs), `none`. A kernel without `conversationDelivery` knows `all` and
+ * still runs), `none`. A kernel without `chatDelivery` knows `all` and
  * `none` only.
  *
  * Rules: the author is `message.from`, set by Telegram, never read from the
@@ -28,7 +28,7 @@
  * asked for it, and never tells a bot about a deletion), reactions.
  */
 
-import type { ConversationMessageEvent } from '@idaria/channel-sdk';
+import type { ChatMessageEvent } from '@idaria/channel-sdk';
 
 import type { TelegramMessage, TelegramPollAnswer, TelegramUser } from './telegramBot.js';
 import { chosenOptionIds, type PostedPoll } from './telegramPolls.js';
@@ -40,17 +40,17 @@ const CHANNEL_ID_PLACEHOLDER = 'de.byte5.channel.telegram';
 export type TelegramDeliveryMode = 'all' | 'addressed' | 'none';
 
 /** The kernel calls this module needs, already feature-detected. */
-export interface TelegramConversationMessageSink {
-  isAllMessagesSubscribed(conversationId: string, channelKey: string): boolean;
-  conversationDelivery?(conversationId: string, channelKey: string): TelegramDeliveryMode;
-  emit(event: ConversationMessageEvent): void;
+export interface TelegramChatMessageSink {
+  isAllMessagesSubscribed(chatId: string, channelKey: string): boolean;
+  chatDelivery?(chatId: string, channelKey: string): TelegramDeliveryMode;
+  emit(event: ChatMessageEvent): void;
   /**
    * Like `emit`, but the kernel says whether it consumed the message as the
    * typed answer to an open question (`answeredCard`). Absent on a kernel
-   * without `reportConversationMessage`: then the message is emitted and the
+   * without `reportChatMessage`: then the message is emitted and the
    * turn runs as before.
    */
-  report?(event: ConversationMessageEvent): Promise<{ answeredCard: boolean }>;
+  report?(event: ChatMessageEvent): Promise<{ answeredCard: boolean }>;
 }
 
 /**
@@ -74,15 +74,15 @@ export function isOwnBotKey(key: string, botId: number): boolean {
   return key.trim().toLowerCase() === telegramBotKey(botId);
 }
 
-export function telegramAuthor(user: TelegramUser | undefined): ConversationMessageEvent['author'] | undefined {
+export function telegramAuthor(user: TelegramUser | undefined): ChatMessageEvent['author'] | undefined {
   if (!user || user.is_bot) return undefined;
   const name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
   return { kind: 'telegram-chat', id: String(user.id), ...(name ? { displayName: name } : {}) };
 }
 
-export class TelegramConversationMessages {
+export class TelegramChatMessages {
   constructor(
-    private readonly sink: TelegramConversationMessageSink,
+    private readonly sink: TelegramChatMessageSink,
     private readonly botId: number,
     private readonly reportTimeoutMs: number = REPORT_TIMEOUT_MS,
   ) {}
@@ -90,10 +90,10 @@ export class TelegramConversationMessages {
   /** What the kernel hands this bot of a chat. */
   delivery(chatId: number): TelegramDeliveryMode {
     const key = telegramBotKey(this.botId);
-    const conversationId = String(chatId);
+    const kernelChatId = String(chatId);
     try {
-      if (this.sink.conversationDelivery) return this.sink.conversationDelivery(conversationId, key);
-      return this.sink.isAllMessagesSubscribed(conversationId, key) ? 'all' : 'none';
+      if (this.sink.chatDelivery) return this.sink.chatDelivery(kernelChatId, key);
+      return this.sink.isAllMessagesSubscribed(kernelChatId, key) ? 'all' : 'none';
     } catch (err) {
       console.error('[telegram] delivery lookup failed:', errorMessage(err));
       return 'none';
@@ -178,8 +178,8 @@ export class TelegramConversationMessages {
     return this.send({
       channelId: CHANNEL_ID_PLACEHOLDER,
       channelType: TELEGRAM_EVENT_CHANNEL_TYPE,
-      conversationId: String(poll.chatId),
-      conversationType: poll.chatId > 0 ? 'direct' : 'group',
+      chatId: String(poll.chatId),
+      chatType: poll.chatId > 0 ? 'direct' : 'group',
       receivedByChannelKey: telegramBotKey(this.botId),
       messageId: String(poll.messageId),
       revision: 0,
@@ -190,7 +190,7 @@ export class TelegramConversationMessages {
     });
   }
 
-  private send(event: ConversationMessageEvent): boolean {
+  private send(event: ChatMessageEvent): boolean {
     try {
       this.sink.emit(event);
       return true;
@@ -205,7 +205,7 @@ export class TelegramConversationMessages {
     mode: TelegramDeliveryMode,
     isAddressed: boolean,
     said?: string,
-  ): ConversationMessageEvent | undefined {
+  ): ChatMessageEvent | undefined {
     if (mode === 'none' || (mode === 'addressed' && !isAddressed)) return undefined;
     const text = (said ?? message.text ?? message.caption ?? '').trim();
     if (text.length === 0) return undefined;
@@ -219,17 +219,17 @@ export class TelegramConversationMessages {
 
   private build(
     message: TelegramMessage,
-    part: Pick<ConversationMessageEvent, 'kind'> &
-      Partial<Pick<ConversationMessageEvent, 'text' | 'replyToMessageId' | 'addressedToBot'>>,
-  ): ConversationMessageEvent | undefined {
+    part: Pick<ChatMessageEvent, 'kind'> &
+      Partial<Pick<ChatMessageEvent, 'text' | 'replyToMessageId' | 'addressedToBot'>>,
+  ): ChatMessageEvent | undefined {
     const botKey = telegramBotKey(this.botId);
     const author = telegramAuthor(message.from);
     if (!author) return undefined;
     return {
       channelId: CHANNEL_ID_PLACEHOLDER,
       channelType: TELEGRAM_EVENT_CHANNEL_TYPE,
-      conversationId: String(message.chat.id),
-      conversationType: message.chat.type === 'private' ? 'direct' : 'group',
+      chatId: String(message.chat.id),
+      chatType: message.chat.type === 'private' ? 'direct' : 'group',
       receivedByChannelKey: botKey,
       messageId: String(message.message_id),
       revision: 0,

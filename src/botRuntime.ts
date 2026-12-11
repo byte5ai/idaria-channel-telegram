@@ -18,11 +18,11 @@ import { attachmentReaderOf } from './attachmentDelivery.js';
 import { createHmac } from 'node:crypto';
 
 import type { MemoryStore, RoutinesIntegration } from '@idaria/plugin-api';
-import { InMemoryConversationHistoryStore, type ConversationMessageEvent, type CoreApi } from '@idaria/channel-sdk';
+import { InMemoryChatHistoryStore, type ChatMessageEvent, type CoreApi } from '@idaria/channel-sdk';
 
 import type { ChannelRouteLookup } from './agentResolution.js';
-import { TelegramConversationMessages, telegramBotKey } from './conversationMessages.js';
-import { TelegramConversationRosterProvider } from './conversationRoster.js';
+import { TelegramChatMessages, telegramBotKey } from './chatMessages.js';
+import { TelegramChatRosterProvider } from './chatRoster.js';
 import type { DmPolicy } from './dmPolicyGuard.js';
 import type { GroupMemberTracker } from './groupMemberTracker.js';
 import type { ChatAgent, TurnContextModule } from './kernel-types.js';
@@ -89,7 +89,7 @@ export interface TelegramBotRuntime {
   readonly api: TelegramApiClient;
   readonly bot: TelegramBot;
   readonly sendDeps: TelegramSendDeps;
-  readonly roster: TelegramConversationRosterProvider;
+  readonly roster: TelegramChatRosterProvider;
   /** This bot's group activations (the installation's own, or the agent bot's). */
   readonly pairingStore: PairingStore;
   readonly webhookSecret: string;
@@ -125,7 +125,7 @@ export function createBotRuntime(
   const botKey = telegramBotKey(me.id);
   const pairingStore = agentBot ? new PairingStore(shared.memoryStore, { agentBotId: me.id }) : shared.pairingStore;
   const rosterProvider = new TelegramRosterProvider(api, shared.memberTracker, me.id);
-  const conversationMessages = conversationMessagesFor(shared, me.id);
+  const chatMessages = chatMessagesFor(shared, me.id);
   // Per bot: Telegram's poll ids are the sending bot's, and only it gets the votes.
   const polls = new TelegramPollStore(shared.memoryStore, me.id, Date.now, async (poll) => {
     await api.stopPoll({ chat_id: poll.chatId, message_id: poll.messageId });
@@ -138,10 +138,10 @@ export function createBotRuntime(
     ownPosts,
     chatAgent: shared.chatAgent,
     channelResolver: shared.channelRoute,
-    ...(conversationMessages ? { conversationMessages } : {}),
+    ...(chatMessages ? { chatMessages } : {}),
     ...(shared.membershipEvents ? { membershipEvents: shared.membershipEvents } : {}),
     polls,
-    history: new InMemoryConversationHistoryStore(),
+    history: new InMemoryChatHistoryStore(),
     turnContext: shared.turnContext,
     rosterProvider: (chatId) => rosterProvider.forChat(chatId),
     memberTracker: shared.memberTracker,
@@ -174,7 +174,7 @@ export function createBotRuntime(
     botKey,
     ownPosts,
   };
-  const roster = new TelegramConversationRosterProvider({
+  const roster = new TelegramChatRosterProvider({
     roster: rosterProvider,
     pairingStore,
     bot: { id: me.id, username },
@@ -239,30 +239,30 @@ export function createBotRuntime(
 }
 
 /** Inbound message events, when the kernel offers them (feature-detected). */
-function conversationMessagesFor(shared: SharedBotDeps, botId: number): TelegramConversationMessages | undefined {
+function chatMessagesFor(shared: SharedBotDeps, botId: number): TelegramChatMessages | undefined {
   const { core, channelId } = shared;
-  const emit = core.emitConversationMessage?.bind(core);
+  const emit = core.emitChatMessage?.bind(core);
   const isAllMessagesSubscribed = core.isAllMessagesSubscribed?.bind(core);
   if (!emit || !isAllMessagesSubscribed) return undefined;
-  const conversationDelivery = core.conversationDelivery?.bind(core);
-  const report = core.reportConversationMessage?.bind(core);
-  const stamp = (event: ConversationMessageEvent): ConversationMessageEvent => ({
+  const chatDelivery = core.chatDelivery?.bind(core);
+  const report = core.reportChatMessage?.bind(core);
+  const stamp = (event: ChatMessageEvent): ChatMessageEvent => ({
     ...event,
     channelId,
     channelType: TELEGRAM_CHANNEL_TYPE,
   });
-  return new TelegramConversationMessages(
+  return new TelegramChatMessages(
     {
-      isAllMessagesSubscribed: (conversationId, channelKey) =>
-        isAllMessagesSubscribed(TELEGRAM_CHANNEL_TYPE, conversationId, channelKey),
-      ...(conversationDelivery
+      isAllMessagesSubscribed: (chatId, channelKey) =>
+        isAllMessagesSubscribed(TELEGRAM_CHANNEL_TYPE, chatId, channelKey),
+      ...(chatDelivery
         ? {
-            conversationDelivery: (conversationId: string, channelKey: string) =>
-              conversationDelivery(TELEGRAM_CHANNEL_TYPE, conversationId, channelKey),
+            chatDelivery: (chatId: string, channelKey: string) =>
+              chatDelivery(TELEGRAM_CHANNEL_TYPE, chatId, channelKey),
           }
         : {}),
       emit: (event) => emit(stamp(event)),
-      ...(report ? { report: (event: ConversationMessageEvent) => report(stamp(event)) } : {}),
+      ...(report ? { report: (event: ChatMessageEvent) => report(stamp(event)) } : {}),
     },
     botId,
   );

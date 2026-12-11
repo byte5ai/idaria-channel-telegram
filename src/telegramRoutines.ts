@@ -32,7 +32,7 @@ type ProactiveSend = Parameters<RoutinesIntegration['publishProactiveSend']>[1];
 export interface TelegramDeliveryRef {
   readonly kind: 'channel';
   readonly channelId: string;
-  readonly conversationId: string;
+  readonly chatId: string;
   /** The agent's own bot the chat runs through; absent = the installation's bot. */
   readonly asChannelKey?: string;
 }
@@ -46,15 +46,15 @@ export function createTelegramRoutineTurn(
   asChannelKey: string | undefined,
 ): TelegramRoutineTurn {
   return ({ userId, chatId }) => {
-    const conversationRef: TelegramDeliveryRef = {
+    const chatRef: TelegramDeliveryRef = {
       kind: 'channel',
       channelId,
-      conversationId: String(chatId),
+      chatId: String(chatId),
       ...(asChannelKey ? { asChannelKey } : {}),
     };
     // Triggers and routines only: a group or an agent's bot is not where the
     // person's Conductor reminders go (`conductorBinding: false`).
-    return routines.beginRoutineTurn({ userId, channel: TELEGRAM_ROUTINE_CHANNEL, conversationRef, conductorBinding: false });
+    return routines.beginRoutineTurn({ userId, channel: TELEGRAM_ROUTINE_CHANNEL, chatRef, conductorBinding: false });
   };
 }
 
@@ -62,8 +62,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 /** The chat and bot of a delivery ref, or undefined when it is not one of ours. */
 export function parseDeliveryRef(ref: unknown): { chatId: number; asChannelKey: string | undefined } | undefined {
-  if (!isRecord(ref) || typeof ref['conversationId'] !== 'string') return undefined;
-  const chatId = parseChatId(ref['conversationId']);
+  if (!isRecord(ref) || typeof ref['chatId'] !== 'string') return undefined;
+  const chatId = parseChatId(ref['chatId']);
   if (chatId === undefined) return undefined;
   const raw = ref['asChannelKey'];
   const asChannelKey = typeof raw === 'string' && raw.trim() !== '' ? raw.trim().toLowerCase() : undefined;
@@ -71,8 +71,8 @@ export function parseDeliveryRef(ref: unknown): { chatId: number; asChannelKey: 
 }
 
 export function createTelegramProactiveSend(lookup: TelegramBotLookup): ProactiveSend {
-  return async (conversationRef, message) => {
-    const ref = parseDeliveryRef(conversationRef);
+  return async (chatRef, message) => {
+    const ref = parseDeliveryRef(chatRef);
     if (!ref) throw new Error('not a Telegram delivery: the ref names no Telegram chat');
     const bot = lookup(ref.asChannelKey);
     if (!bot || (ref.asChannelKey !== undefined && bot.botKey !== ref.asChannelKey)) {

@@ -12,7 +12,7 @@
  *   DELETE /bindings/groups/:id  deactivate a group
  *
  * Auth (idaria#2355, idaria ADR 0449): the administrator's idaria session, resolved
- * by the kernel. The routes run only from inside {@link operatorOnly}; a
+ * by the kernel. The routes run only from inside {@link adminOnly}; a
  * cross-site write is refused there as well.
  *
  * Account links (ADR-0225): on a kernel with `CoreApi.channelIdentityLinks`
@@ -39,7 +39,7 @@ import {
 import type { PairingStore } from './pairingStore.js';
 import type { PairingTokenRegistry } from './pairingTokens.js';
 
-export type OperatorLookup = (cookieHeader: string | undefined) => Promise<{ email: string } | null>;
+export type AdminLookup = (cookieHeader: string | undefined) => Promise<{ email: string } | null>;
 
 export interface TelegramAdminRouterDeps {
   pairingStore: PairingStore;
@@ -47,9 +47,9 @@ export interface TelegramAdminRouterDeps {
   identity: { username: string; id: number };
   /**
    * The administrator behind a request's cookie header (kernel
-   * `ctx.operatorAuth.sessionPrincipal`), `null` without a valid session.
+   * `ctx.adminSession.sessionPrincipal`), `null` without a valid session.
    */
-  operatorOf: OperatorLookup;
+  adminOf: AdminLookup;
   /** Optional kroki base URL for QR rendering. Undefined → qrSvg null. */
   krokiBaseUrl?: string;
   /** Channel runtime mode reflected back in /info — UI status panel. */
@@ -76,7 +76,7 @@ export function createTelegramAdminRouter(
 ): Router {
   const router = Router();
   // The only layer: the routes are called by the check, not mounted after it.
-  router.use(operatorOnly(deps.operatorOf, createAdminRoutes(deps)));
+  router.use(adminOnly(deps.adminOf, createAdminRoutes(deps)));
   return router;
 }
 
@@ -303,13 +303,13 @@ function isCrossSiteWrite(req: Request): boolean {
  * confirms. It is called from here and is no layer of its own, so a request
  * that does not pass the check has nothing to go on to (idaria ADR 0449).
  */
-export function operatorOnly(operatorOf: OperatorLookup, serve: RequestHandler): RequestHandler {
+export function adminOnly(adminOf: AdminLookup, serve: RequestHandler): RequestHandler {
   return async (req, res, next) => {
     if (isCrossSiteWrite(req)) {
       res.status(403).json({ error: 'cross_site' });
       return;
     }
-    if (!(await hasOperator(operatorOf, req))) {
+    if (!(await hasAdmin(adminOf, req))) {
       res.status(401).json({ error: 'no_session', auth: 'session' });
       return;
     }
@@ -318,9 +318,9 @@ export function operatorOnly(operatorOf: OperatorLookup, serve: RequestHandler):
 }
 
 /** A lookup that fails counts as no session. */
-async function hasOperator(operatorOf: OperatorLookup, req: Request): Promise<boolean> {
+async function hasAdmin(adminOf: AdminLookup, req: Request): Promise<boolean> {
   try {
-    return Boolean(await operatorOf(req.headers.cookie));
+    return Boolean(await adminOf(req.headers.cookie));
   } catch {
     return false;
   }

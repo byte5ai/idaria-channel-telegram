@@ -9,31 +9,31 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import type { ConversationMessageEvent } from '@idaria/channel-sdk';
-import { TelegramConversationMessages, type TelegramBotOptions } from '@idaria/channel-telegram';
+import type { ChatMessageEvent } from '@idaria/channel-sdk';
+import { TelegramChatMessages, type TelegramBotOptions } from '@idaria/channel-telegram';
 
 import { BOT_ID, BOT_USERNAME, groupText, harness, privateText, speakerA } from './fakes.js';
 
 const GROUP = -100900;
 type Mode = 'all' | 'addressed' | 'none';
 
-type Report = (event: ConversationMessageEvent) => Promise<{ answeredCard: boolean }>;
+type Report = (event: ChatMessageEvent) => Promise<{ answeredCard: boolean }>;
 
 async function rig(report?: Report, reportTimeoutMs?: number) {
-  const events: ConversationMessageEvent[] = [];
-  const reported: ConversationMessageEvent[] = [];
+  const events: ChatMessageEvent[] = [];
+  const reported: ChatMessageEvent[] = [];
   let mode: Mode = 'all';
-  const conversationMessages = new TelegramConversationMessages(
+  const chatMessages = new TelegramChatMessages(
     {
       isAllMessagesSubscribed: () => mode === 'all',
-      conversationDelivery: () => mode,
+      chatDelivery: () => mode,
       emit: (e) => void events.push(e),
-      ...(report ? { report: (e: ConversationMessageEvent) => (reported.push(e), report(e)) } : {}),
+      ...(report ? { report: (e: ChatMessageEvent) => (reported.push(e), report(e)) } : {}),
     },
     BOT_ID,
     reportTimeoutMs,
   );
-  const h = harness({ conversationMessages } as Partial<TelegramBotOptions>);
+  const h = harness({ chatMessages } as Partial<TelegramBotOptions>);
   await h.pairingStore.putGroupActivation({
     chatId: GROUP, chatTitle: 'Team', chatType: 'supergroup', activatedBy: 'h', activatedVia: 'auto', activatedAt: '2026-11-20T00:00:00Z',
   });
@@ -88,18 +88,18 @@ describe('created events carry what the kernel matches a typed answer by', () =>
     await r.h.bot.handleUpdate(privateText('1', 77));
     const event = r.events[0]!;
     assert.equal(event.addressedToBot, true);
-    assert.equal(event.conversationType, 'direct');
-    assert.equal(event.conversationId, '77');
+    assert.equal(event.chatType, 'direct');
+    assert.equal(event.chatId, '77');
   });
 
-  it('the event names the message by its Telegram message_id, the bot, the conversation and the time', async () => {
+  it('the event names the message by its Telegram message_id, the bot, the chat and the time', async () => {
     const r = await rig();
     const update = groupMessage('Hallo', 44);
     await r.h.bot.handleUpdate(update);
     const event = r.events[0]!;
     assert.equal(event.messageId, String(update.message?.message_id));
-    assert.equal(event.conversationId, String(GROUP));
-    assert.equal(event.conversationType, 'group');
+    assert.equal(event.chatId, String(GROUP));
+    assert.equal(event.chatType, 'group');
     assert.equal(event.receivedByChannelKey, `tg:${String(BOT_ID)}`);
     assert.equal(event.revision, 0);
     assert.equal(event.occurredAt, '1970-01-01T00:00:00.000Z');
@@ -232,7 +232,7 @@ describe('a typed answer is not also a turn (kernel verdict before the turn)', (
     assert.equal(r.h.turns.length, 0);
   });
 
-  it('a kernel without reportConversationMessage: the event is emitted and the turn runs as before', async () => {
+  it('a kernel without reportChatMessage: the event is emitted and the turn runs as before', async () => {
     const r = await rig();
     r.setMode('addressed');
     r.h.answers.push({ text: 'Antwort', speaker: speakerA });

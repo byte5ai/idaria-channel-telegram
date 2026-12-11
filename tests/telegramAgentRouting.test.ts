@@ -205,14 +205,14 @@ describe('selection key: the key the resolver is called with (S1, spec 2042 §5.
 });
 
 describe('the turn origin states who and where in the SDK\'s terms', () => {
-  it('private: principal, direct, conversation id, message id and speaker', async () => {
+  it('private: principal, direct, chat id, message id and speaker', async () => {
     const h = harness();
     const update = privateText('hi', 77);
     await h.bot.handleUpdate(update);
     const origin = h.turns[0]?.origin as Record<string, unknown>;
     assert.deepEqual(origin['principal'], { kind: 'user', userId: 'telegram-chat:77' });
-    assert.equal(origin['conversationType'], 'direct');
-    assert.equal(origin['channelConversationId'], '77');
+    assert.equal(origin['chatType'], 'direct');
+    assert.equal(origin['channelChatId'], '77');
     assert.equal(origin['messageId'], String(update.message?.message_id));
     assert.deepEqual(origin['speaker'], { kind: 'telegram-chat', id: '77', displayName: 'User77' });
   });

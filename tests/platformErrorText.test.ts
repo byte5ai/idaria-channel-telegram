@@ -10,7 +10,7 @@ import {
   PairingStore,
   TelegramApiError,
   TelegramEmitter,
-  createTelegramConversationSend,
+  createTelegramChatSend,
   createTelegramReadinessProvider,
   createTelegramTargetedSend,
   type TelegramReadinessBot,
@@ -66,7 +66,7 @@ describe('failure text (ADR 0406)', () => {
   for (const [name, status, description] of [
     ['an unknown refusal', 500, MARKER],
     ['a 403', 403, `Forbidden: ${MARKER}`],
-    ['a bot that was never started', 403, `Forbidden: bot can't initiate conversation ${MARKER}`],
+    ['a bot that was never started', 403, `Forbidden: bot can't initiate chat ${MARKER}`],
     ['an unknown chat', 400, `Bad Request: chat not found ${MARKER}`],
   ] as const) {
     it(`sends and reactions after ${name} carry no Bot API text`, async () => {
@@ -83,11 +83,11 @@ describe('failure text (ADR 0406)', () => {
         dmPolicy: 'open' as const,
         botKey: BOT_KEY,
       };
-      const conversation = createTelegramConversationSend(() => deps);
+      const chat = createTelegramChatSend(() => deps);
       const { result, lines } = await logged(async () => [
-        await conversation.sendToConversation(String(GROUP), { text: 'x' }),
+        await chat.sendToChat(String(GROUP), { text: 'x' }),
         await createTelegramTargetedSend(() => deps).sendToUser({ principalId: 'user:telegram-chat:9' }, { text: 'x' }),
-        await conversation.react!(String(GROUP), '5', 'acknowledge', { asChannelKey: BOT_KEY }),
+        await chat.react!(String(GROUP), '5', 'acknowledge', { asChannelKey: BOT_KEY }),
       ]);
       for (const out of result) {
         assert.equal(out.outcome, 'unreachable');
@@ -117,7 +117,7 @@ describe('failure text (ADR 0406)', () => {
       botKey: BOT_KEY,
     };
     const { result } = await logged(() =>
-      createTelegramConversationSend(() => deps).react!(String(GROUP), '5', 'acknowledge', { asChannelKey: BOT_KEY }),
+      createTelegramChatSend(() => deps).react!(String(GROUP), '5', 'acknowledge', { asChannelKey: BOT_KEY }),
     );
     assert.equal(result.outcome === 'unreachable' && result.message, platformErrorText('reaction_failed'));
   });

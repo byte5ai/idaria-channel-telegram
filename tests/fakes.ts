@@ -82,7 +82,7 @@ export interface ChatInput {
   userMessage: string;
   sessionScope?: string;
   userId?: string;
-  origin?: { principal?: unknown; conversationType?: string; channelConversationId?: string; messageId?: string; speaker?: unknown };
+  origin?: { principal?: unknown; chatType?: string; channelChatId?: string; messageId?: string; speaker?: unknown };
 }
 
 export interface Harness {

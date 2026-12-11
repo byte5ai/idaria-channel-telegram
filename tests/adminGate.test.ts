@@ -36,7 +36,7 @@ async function withAdmin(
       pairingStore,
       pairingTokens: { ttl: 1000, listMetadata: () => (calls.push('listPairings'), []) } as unknown as TelegramAdminRouterDeps['pairingTokens'],
       identity: { username: 'example_bot', id: 1 },
-      operatorOf: async (cookie) => (cookie === COOKIE ? { email: 'op@example.com' } : null),
+      adminOf: async (cookie) => (cookie === COOKIE ? { email: 'op@example.com' } : null),
       webhookMode: 'webhook',
       dmPolicy: 'pairing',
     }),
@@ -63,7 +63,7 @@ const REQUESTS = [
 describe('Telegram admin routes run only from inside the administrator check', () => {
   it('the check is the only step of the router', () => {
     const router = createTelegramAdminRouter({
-      operatorOf: async () => null,
+      adminOf: async () => null,
     } as unknown as TelegramAdminRouterDeps);
     assert.equal(router.stack.length, 1);
   });

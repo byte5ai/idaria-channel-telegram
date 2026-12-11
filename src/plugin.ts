@@ -12,7 +12,7 @@
  * Phase 5B: standalone activate() shape — no constructor, no Deps
  * interface. Every kernel-side resource is sourced from `ctx.services`
  * (turnContext, memoryStore) or constructed in-package
- * (InMemoryConversationHistoryStore). This is the contract the plugin-
+ * (InMemoryChatHistoryStore). This is the contract the plugin-
  * store flow needs: the resolver dynamic-imports `dist/plugin.js` and
  * calls `activate(ctx, core)` directly with no knowledge of plugin-
  * specific Deps shapes.
@@ -58,7 +58,7 @@ import { GroupMemberTracker } from './groupMemberTracker.js';
 import { registerBotCommands } from './botCommands.js';
 import { PersistentSpeakerHistoryStore } from './speakerHistory.js';
 import type { ChannelRouteLookup } from './agentResolution.js';
-import { createTelegramConversationSend, createTelegramTargetedSend } from './telegramSend.js';
+import { createTelegramChatSend, createTelegramTargetedSend } from './telegramSend.js';
 import { TELEGRAM_CHANNEL_TYPE, TelegramApiClient } from './telegramBot.js';
 import { createTelegramChannelDirectory, registerChannelDirectory } from './channelKeyDirectory.js';
 import { TelegramMembershipEvents } from './membershipEvents.js';
@@ -74,7 +74,7 @@ export async function activate(
   const chatAgentBundle = ctx.services.get<ChatAgentBundle>('chatAgent');
   if (!chatAgentBundle) {
     throw new Error(
-      'chatAgent@^1 capability not resolved — manifest declares it as required but ServicesAccessor returned undefined. Check that the harness-orchestrator plugin published the capability before channel activation.',
+      'chatAgent@^1 capability not resolved — manifest declares it as required but ServicesAccessor returned undefined. Check that the agent runtime plugin published the capability before channel activation.',
     );
   }
   const chatAgent = chatAgentBundle.agent;
@@ -158,9 +158,9 @@ export async function activate(
   core.log('info', 'telegram pairing store ready (memoryStore-backed)');
   // Joins and leaves for the kernel (#330 B2, spec 2043 §5.5). One instance
   // for every bot: a change several bots see goes out once.
-  const emitConversationEvent = core.emitConversationEvent?.bind(core);
-  const membershipEvents = emitConversationEvent
-    ? new TelegramMembershipEvents((event) => emitConversationEvent({ ...event, channelId: ctx.agentId }))
+  const emitChatEvent = core.emitChatEvent?.bind(core);
+  const membershipEvents = emitChatEvent
+    ? new TelegramMembershipEvents((event) => emitChatEvent({ ...event, channelId: ctx.agentId }))
     : undefined;
 
   // --- Per-turn agent resolution (S1 contract) --------------------------
@@ -206,9 +206,9 @@ export async function activate(
   // no roster registry.
   if (typeof core.registerRosterProvider === 'function') {
     core.registerRosterProvider(ctx.agentId, fleet.rosterProvider());
-    core.log('info', 'telegram conversation roster registered with the kernel');
+    core.log('info', 'telegram chat roster registered with the kernel');
   } else {
-    core.log('info', 'kernel has no roster registry — conversation roster not registered');
+    core.log('info', 'kernel has no roster registry — chat roster not registered');
   }
 
   // Native moderators (#2043, issue #8): can the bot `asChannelKey` moderate
@@ -233,9 +233,9 @@ export async function activate(
   // --- Posting for agents and collecting answers (spec 2042 criterion 30) ---
   // Every send names the bot it goes out as (`asChannelKey` = `tg:<botId>`):
   // the installation's own bot or an agent's own bot, never a substitute.
-  if (core.registerConversationSendProvider || core.registerTargetedSendProvider) {
+  if (core.registerChatSendProvider || core.registerTargetedSendProvider) {
     const lookup = (asChannelKey: string | undefined) => fleet.sendDepsFor(asChannelKey);
-    core.registerConversationSendProvider?.(ctx.agentId, createTelegramConversationSend(lookup));
+    core.registerChatSendProvider?.(ctx.agentId, createTelegramChatSend(lookup));
     core.registerTargetedSendProvider?.(ctx.agentId, createTelegramTargetedSend(lookup));
     core.log(
       'info',
@@ -273,7 +273,7 @@ export async function activate(
   core.log('info', `Telegram webhook routes registered at ${WEBHOOK_PATH_PREFIX}/webhook and ${WEBHOOK_PATH_PREFIX}${AGENT_BOTS_PATH}`);
   await defaultBot.start();
 
-  // Trigger and routine deliveries go out through the bot the conversation
+  // Trigger and routine deliveries go out through the bot the chat
   // came through: an agent's own bot, or the installation's with a name line.
   // Registered once the bot runs, removed again on close.
   const disposeProactiveSend = routines?.publishProactiveSend(
@@ -322,7 +322,7 @@ export async function activate(
     core,
     channelId: ctx.agentId,
     routes: ctx.routes,
-    operatorAuth: ctx.operatorAuth,
+    adminSession: ctx.adminSession,
     uiAssetsPath: join(dirname(fileURLToPath(import.meta.url)), 'ui'),
     botIdentity: me,
     admin: {
@@ -335,7 +335,7 @@ export async function activate(
     },
   });
 
-  // byte5ai/idaria#2001 — list the routable keys on /operator/channels, so an
+  // byte5ai/idaria#2001 — list the routable keys on /admin/channels, so an
   // agent can be bound to a Telegram chat from the UI. Optional: a kernel
   // without the registry still routes, the page just shows no Telegram row.
   // idaria ADR 0446 — the registry binds the entry to this plugin and takes a
@@ -358,17 +358,17 @@ export async function activate(
     );
     if (registered) {
       unregisterDirectory = () => directoryRegistry.unregister(TELEGRAM_CHANNEL_TYPE);
-      core.log('info', 'telegram contributed its channel keys to /operator/channels');
+      core.log('info', 'telegram contributed its channel keys to /admin/channels');
     } else {
       core.log(
         'warn',
-        `channel-key directory refused: the channel type '${TELEGRAM_CHANNEL_TYPE}' is not held by this plugin — Telegram keys are not listed on /operator/channels`,
+        `channel-key directory refused: the channel type '${TELEGRAM_CHANNEL_TYPE}' is not held by this plugin — Telegram keys are not listed on /admin/channels`,
       );
     }
   } else if (directoryRegistry) {
-    core.log('info', 'bot has no username — Telegram keys are not listed on /operator/channels');
+    core.log('info', 'bot has no username — Telegram keys are not listed on /admin/channels');
   } else {
-    core.log('info', 'channelDirectoryRegistry@1 not published — Telegram keys are not listed on /operator/channels');
+    core.log('info', 'channelDirectoryRegistry@1 not published — Telegram keys are not listed on /admin/channels');
   }
 
   return {

@@ -24,7 +24,7 @@ import {
   TelegramEmitter,
   agentBotWebhookSecret,
   createTelegramAgentIdentityProvider,
-  createTelegramConversationSend,
+  createTelegramChatSend,
   startStoredAgentBots,
   type AgentBotDeps,
   type TelegramApiClient,
@@ -219,15 +219,15 @@ describe('fleet', () => {
     const miraApi = recordingApi();
     const fleet = new TelegramBotFleet(runtime(DEFAULT_ID, 'ColleagueBot', defaultApi));
     await fleet.add(runtime(MIRA_ID, 'mira_bot', miraApi));
-    const send = createTelegramConversationSend((key) => fleet.sendDepsFor(key));
-    const viaMira = await send.sendToConversation('4711', { text: 'Hallo von Mira' }, { asChannelKey: `tg:${String(MIRA_ID)}` });
+    const send = createTelegramChatSend((key) => fleet.sendDepsFor(key));
+    const viaMira = await send.sendToChat('4711', { text: 'Hallo von Mira' }, { asChannelKey: `tg:${String(MIRA_ID)}` });
     assert.equal(viaMira.outcome, 'delivered');
     assert.equal(miraApi.sent.length, 1);
     assert.equal(defaultApi.sent.length, 0);
-    const viaDefault = await send.sendToConversation('4711', { text: 'x' });
+    const viaDefault = await send.sendToChat('4711', { text: 'x' });
     assert.equal(viaDefault.outcome, 'delivered');
     assert.equal(defaultApi.sent.length, 1);
-    const unknown = await send.sendToConversation('4711', { text: 'x' }, { asChannelKey: 'tg:1' });
+    const unknown = await send.sendToChat('4711', { text: 'x' }, { asChannelKey: 'tg:1' });
     assert.equal(unknown.outcome === 'unreachable' && unknown.code, 'not_permitted');
   });
 
@@ -236,7 +236,7 @@ describe('fleet', () => {
     const miraApi = recordingApi();
     const fleet = new TelegramBotFleet(runtime(DEFAULT_ID, 'ColleagueBot', defaultApi));
     await fleet.add(runtime(MIRA_ID, 'mira_bot', miraApi));
-    const send = createTelegramConversationSend((key) => fleet.sendDepsFor(key));
+    const send = createTelegramChatSend((key) => fleet.sendDepsFor(key));
     const viaMira = await send.react!('4711', '12', 'acknowledge', { asChannelKey: `tg:${String(MIRA_ID)}` });
     assert.deepEqual(viaMira, { outcome: 'reacted' });
     assert.deepEqual(miraApi.reactions, [{ chat_id: 4711, message_id: 12, reaction: [{ type: 'emoji', emoji: '👍' }] }]);

@@ -12,7 +12,7 @@ import {
   OwnPosts,
   PairingStore,
   TelegramEmitter,
-  createTelegramConversationSend,
+  createTelegramChatSend,
 } from '@idaria/channel-telegram';
 
 import { BOT_ID, fakeResolver, harness, memoryStore, privateText, recordingApi, speakerA } from './fakes.js';
@@ -56,7 +56,7 @@ const settle = async (): Promise<void> => {
 /** A slow agent that, like a moderator, posts into the chat itself before it answers. */
 function postingAgent(postIntoChat: (chatId: number) => Promise<void>) {
   let release: (text: string) => void = () => undefined;
-  const chat = async (input: { origin?: { conversationId?: string } }) => {
+  const chat = async (input: { origin?: { chatId?: string } }) => {
     void input;
     await postIntoChat(1);
     return await new Promise((resolve) => {
@@ -107,7 +107,7 @@ describe('no acknowledgement once the bot posted during the turn', () => {
     assert.equal(ownPosts.since(-100, 11), false);
   });
 
-  it('the conversation send records what it delivered', async () => {
+  it('the chat send records what it delivered', async () => {
     const api = recordingApi();
     const pairingStore = new PairingStore(memoryStore(new Map()));
     const ownPosts = new OwnPosts();
@@ -120,9 +120,9 @@ describe('no acknowledgement once the bot posted during the turn', () => {
       botKey,
       ownPosts,
     };
-    const send = createTelegramConversationSend((key) => (key === undefined || key === botKey ? deps : undefined));
+    const send = createTelegramChatSend((key) => (key === undefined || key === botKey ? deps : undefined));
     const before = Date.now();
-    const out = await send.sendToConversation('42', { text: 'Handshake' }, { asChannelKey: botKey });
+    const out = await send.sendToChat('42', { text: 'Handshake' }, { asChannelKey: botKey });
     assert.equal(out.outcome, 'delivered');
     assert.equal(ownPosts.since(42, before), true);
   });

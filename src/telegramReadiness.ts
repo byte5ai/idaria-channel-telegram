@@ -57,21 +57,21 @@ const ADMIN_STATUSES = new Set(['creator', 'administrator']);
 export function createTelegramReadinessProvider(lookup: TelegramReadinessLookup): ChannelReadinessProvider {
   return {
     channelType: TELEGRAM_CHANNEL_TYPE,
-    check: (conversationId, opts) => checkReadiness(lookup, conversationId, opts.asChannelKey),
+    check: (chatId, opts) => checkReadiness(lookup, chatId, opts.asChannelKey),
   };
 }
 
 async function checkReadiness(
   lookup: TelegramReadinessLookup,
-  conversationId: string,
+  kernelChatId: string,
   asChannelKey: string,
 ): Promise<ChannelReadinessReport> {
   const bot = lookup(asChannelKey.trim().toLowerCase());
   if (!bot) return notReady('no_identity', `no Telegram bot '${asChannelKey}' runs in this installation`);
-  const chatId = parseChatId(conversationId);
-  if (chatId === undefined) return notReady('unsupported_conversation', `'${conversationId}' is not a Telegram chat id`);
+  const chatId = parseChatId(kernelChatId);
+  if (chatId === undefined) return notReady('unsupported_chat', `'${kernelChatId}' is not a Telegram chat id`);
   if (chatId > 0) {
-    return notReady('unsupported_conversation', 'a private chat with the bot cannot be moderated; a moderation runs in a group');
+    return notReady('unsupported_chat', 'a private chat with the bot cannot be moderated; a moderation runs in a group');
   }
   const name = bot.username ? `@${bot.username}` : `bot ${String(bot.botId)}`;
   let isActivated: boolean;
@@ -146,9 +146,9 @@ export function createTelegramMeetingSource(
 ): MeetingSourceProvider {
   return {
     channelType: TELEGRAM_CHANNEL_TYPE,
-    async snapshot(conversationId, opts): Promise<SessionCapabilitySnapshot | undefined> {
+    async snapshot(kernelChatId, opts): Promise<SessionCapabilitySnapshot | undefined> {
       const bot = lookup(opts.asChannelKey?.trim().toLowerCase());
-      const chatId = parseChatId(conversationId);
+      const chatId = parseChatId(kernelChatId);
       if (!bot || chatId === undefined || chatId > 0) return undefined;
       try {
         if (!(await bot.pairingStore.getGroupActivation(chatId))) return undefined;
@@ -159,7 +159,7 @@ export function createTelegramMeetingSource(
       }
       return {
         channelType: TELEGRAM_CHANNEL_TYPE,
-        conversationId,
+        chatId: kernelChatId,
         ...(opts.sessionRef !== undefined ? { sessionRef: opts.sessionRef } : {}),
         modality: 'chat',
         inputs: ['text', 'card_answers'],

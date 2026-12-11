@@ -9,7 +9,7 @@ import { strict as assert } from 'node:assert';
 import {
   GroupMemberTracker,
   PairingStore,
-  TelegramConversationRosterProvider,
+  TelegramChatRosterProvider,
   TelegramRosterProvider,
 } from '@idaria/channel-telegram';
 
@@ -26,7 +26,7 @@ async function provider(opts: {
   count: number | 'fail';
   tracked?: ReturnType<typeof user>[];
   activated?: boolean;
-}): Promise<TelegramConversationRosterProvider> {
+}): Promise<TelegramChatRosterProvider> {
   const store = memoryStore();
   const tracker = new GroupMemberTracker(store);
   await tracker.observe(CHAT, opts.tracked ?? []);
@@ -48,7 +48,7 @@ async function provider(opts: {
       chatId: CHAT, chatTitle: 'T', chatType: 'supergroup', activatedBy: 'h', activatedVia: 'auto', activatedAt: NOW.toISOString(),
     });
   }
-  return new TelegramConversationRosterProvider({
+  return new TelegramChatRosterProvider({
     roster: new TelegramRosterProvider(api, tracker, BOT.id),
     pairingStore,
     bot: BOT,
@@ -56,7 +56,7 @@ async function provider(opts: {
   });
 }
 
-describe('TelegramConversationRosterProvider', () => {
+describe('TelegramChatRosterProvider', () => {
   it('declares its channel type', async () => {
     assert.equal((await provider({ count: 2 })).channelType, 'telegram');
   });
@@ -65,7 +65,7 @@ describe('TelegramConversationRosterProvider', () => {
     const r = await (await provider({ admins: [user(1, 'Anna')], tracked: [user(2, 'Ben')], count: 3 })).getRoster(String(CHAT));
     assert.equal(r?.status, 'complete');
     assert.equal(r?.partial, false);
-    assert.equal(r?.conversationType, 'group');
+    assert.equal(r?.chatType, 'group');
     assert.deepEqual(r?.participants.map((p) => p.userRef.id).sort(), ['1', '2']);
     assert.equal(r?.self?.userRef.id, '999');
     assert.equal(r?.self?.isBot, true);
@@ -100,7 +100,7 @@ describe('TelegramConversationRosterProvider', () => {
 
   it('a private chat is the person and the bot', async () => {
     const r = await (await provider({ count: 2 })).getRoster('4711');
-    assert.equal(r?.conversationType, 'direct');
+    assert.equal(r?.chatType, 'direct');
     assert.equal(r?.status, 'complete');
     assert.deepEqual(r?.participants.map((p) => p.userRef.id), ['4711']);
   });

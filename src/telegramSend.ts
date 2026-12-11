@@ -1,6 +1,6 @@
 /**
  * What this plugin hands the kernel to post on an agent's behalf (spec 2042
- * criterion 30, byte5ai/idaria#2043): a conversation send (post INTO a chat)
+ * criterion 30, byte5ai/idaria#2043): a chat send (post INTO a chat)
  * and a targeted send (a DM to one person).
  *
  * The kernel takes no provider's word for granted: it sends as a named
@@ -11,11 +11,11 @@
  *    `tg:<botId>`: the installation's own bot or an agent's own bot (spec
  *    2042 §5.3), or returns `unreachable`. It never posts as another identity.
  *    Without `asChannelKey` the installation's own bot posts.
- *  - `poll` (conversation send only, #8): a native, non-anonymous Telegram
+ *  - `poll` (chat send only, #8): a native, non-anonymous Telegram
  *    poll (`sendPoll`) after the message text, so the hint for a written
  *    ballot stays readable. Single choice unless the kernel's poll says
  *    `multipleAnswers` (an approval vote). Votes come back as `card_answer`
- *    events (`poll_answer`, conversationMessages.ts). An invalid poll is
+ *    events (`poll_answer`, chatMessages.ts). An invalid poll is
  *    refused and nothing is posted. A poll Telegram refuses after the text
  *    went out is replaced by the options as text, which take written ballots.
  *    A new poll for the same step (a runoff round) stops the older one first.
@@ -27,11 +27,11 @@
  *    `created` events, `replyToMessageId` and `addressedToBot`.
  *  - no `mentions` (the kernel then leaves the text plain), no `aiLabel`
  *    (the kernel puts the disclosure line into the text itself).
- *  - `reactions` (conversation send only, spec 2043 §5.14): `react` sets the
+ *  - `reactions` (chat send only, spec 2043 §5.14): `react` sets the
  *    bot's 👍 on a message via the Bot API `setMessageReaction`
  *    (https://core.telegram.org/bots/api#setmessagereaction), as exactly the
  *    bot `asChannelKey` names. The message is addressed the way the inbound
- *    event reported it: `conversationId` = the chat id, `messageId` = the
+ *    event reported it: `chatId` = the chat id, `messageId` = the
  *    Telegram `message_id`. A bot sets at most one reaction per message; a
  *    chat whose available reactions exclude 👍 answers an error, returned as
  *    `channel_error`.
@@ -41,14 +41,14 @@
 
 import { evaluateDmPolicy, type DmPolicy } from './dmPolicyGuard.js';
 import type {
-  ConversationReactionOutcome,
-  ConversationSendProvider,
+  ChatReactionOutcome,
+  ChatSendProvider,
   SendProviderCapabilities,
   TargetedDeliveryOutcome,
   TargetedMessage,
   TargetedSendProvider,
 } from '@idaria/channel-sdk';
-import type { ConversationReaction } from '@idaria/plugin-api';
+import type { ChatReaction } from '@idaria/plugin-api';
 
 import type { PairingStore } from './pairingStore.js';
 import type { TelegramApiClient } from './telegramBot.js';
@@ -71,15 +71,15 @@ export const TELEGRAM_SEND_CHANNEL_TYPE = 'telegram';
 /** What the targeted send declares: the own identity, nothing else. */
 export const TELEGRAM_SEND_CAPABILITIES: SendProviderCapabilities = Object.freeze({ asChannelKey: true });
 
-/** What the conversation send declares: the own identity, reactions and native polls. */
-export const TELEGRAM_CONVERSATION_SEND_CAPABILITIES: SendProviderCapabilities = Object.freeze({
+/** What the chat send declares: the own identity, reactions and native polls. */
+export const TELEGRAM_CHAT_SEND_CAPABILITIES: SendProviderCapabilities = Object.freeze({
   asChannelKey: true,
   reactions: true,
   poll: true,
 });
 
 /** The platform form of each kernel reaction: Telegram's thumbs-up. */
-export const TELEGRAM_REACTION_EMOJI: Readonly<Record<ConversationReaction, string>> = Object.freeze({
+export const TELEGRAM_REACTION_EMOJI: Readonly<Record<ChatReaction, string>> = Object.freeze({
   acknowledge: '👍',
 });
 
@@ -195,7 +195,7 @@ class TelegramPoster {
     allowPoll = false,
   ): Promise<TargetedDeliveryOutcome> {
     // The kernel turns a card into text before it gets here, because none is
-    // declared; a poll only the conversation send declares. One that arrives
+    // declared; a poll only the chat send declares. One that arrives
     // anyway is refused, not half posted.
     if (message.card || (message.poll && !allowPoll)) {
       return unreachable('channel_error', 'this Telegram send declares no card and no poll — nothing was posted');
@@ -211,7 +211,7 @@ class TelegramPoster {
         outcome: 'delivered',
         // the Telegram message_id: what a reply to the message points at
         ...(messageId !== undefined ? { messageId: String(messageId) } : {}),
-        conversationId: String(chatId),
+        chatId: String(chatId),
       };
     } catch (err) {
       return classifyPostError(err, isDirect);
@@ -273,7 +273,7 @@ class TelegramPoster {
         outcome: 'delivered',
         messageId: String(textId ?? posted.message_id),
         cardMessageId: String(posted.message_id),
-        conversationId: String(chatId),
+        chatId: String(chatId),
       };
     } catch (err) {
       console.warn(
@@ -283,7 +283,7 @@ class TelegramPoster {
       return {
         outcome: 'delivered',
         ...(textId !== undefined ? { messageId: String(textId) } : {}),
-        conversationId: String(chatId),
+        chatId: String(chatId),
       };
     }
   }
@@ -330,7 +330,7 @@ class TelegramPoster {
     this.deps.ownPosts?.record(chatId, Date.now());
   }
 
-  async react(chatId: number, messageId: number, emoji: string): Promise<ConversationReactionOutcome> {
+  async react(chatId: number, messageId: number, emoji: string): Promise<ChatReactionOutcome> {
     try {
       await this.deps.api.setMessageReaction({
         chat_id: chatId,
@@ -384,20 +384,20 @@ function parseMessageId(raw: string): number | undefined {
 }
 
 /** Post INTO a chat (a group or the bot's own chat with a person). */
-export function createTelegramConversationSend(lookup: TelegramBotLookup): ConversationSendProvider {
+export function createTelegramChatSend(lookup: TelegramBotLookup): ChatSendProvider {
   return {
     channelType: TELEGRAM_SEND_CHANNEL_TYPE,
-    supports: TELEGRAM_CONVERSATION_SEND_CAPABILITIES,
-    async sendToConversation(conversationId, message, opts) {
+    supports: TELEGRAM_CHAT_SEND_CAPABILITIES,
+    async sendToChat(kernelChatId, message, opts) {
       const poster = posterFor(lookup, opts?.asChannelKey);
       if (!(poster instanceof TelegramPoster)) return poster;
-      const chatId = parseChatId(conversationId);
-      if (chatId === undefined) return unreachable('no_binding', `'${conversationId}' is not a Telegram chat id`);
+      const chatId = parseChatId(kernelChatId);
+      if (chatId === undefined) return unreachable('no_binding', `'${kernelChatId}' is not a Telegram chat id`);
       const blocked = await poster.canPostTo(chatId);
       if (blocked) return blocked;
       return poster.post(chatId, message, chatId > 0, true);
     },
-    async react(conversationId, messageId, reaction, opts) {
+    async react(kernelChatId, messageId, reaction, opts) {
       // As exactly the bot the key names. The key is required: a missing one
       // never falls back to the installation's own bot.
       const key = opts?.asChannelKey;
@@ -406,8 +406,8 @@ export function createTelegramConversationSend(lookup: TelegramBotLookup): Conve
       }
       const poster = posterFor(lookup, key);
       if (!(poster instanceof TelegramPoster)) return poster;
-      const chatId = parseChatId(conversationId);
-      if (chatId === undefined) return unreachable('no_binding', `'${conversationId}' is not a Telegram chat id`);
+      const chatId = parseChatId(kernelChatId);
+      if (chatId === undefined) return unreachable('no_binding', `'${kernelChatId}' is not a Telegram chat id`);
       const telegramMessageId = parseMessageId(messageId);
       if (telegramMessageId === undefined) {
         return unreachable('no_binding', `'${messageId}' is not a Telegram message id`);

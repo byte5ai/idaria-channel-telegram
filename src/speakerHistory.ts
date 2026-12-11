@@ -2,7 +2,7 @@
  * Which agents have spoken in a Telegram chat (spec 2042 INV-4, §5.14).
  *
  * The SDK's `speakerLine()` decides from this history whether a plain name
- * line is due: only when several agents speak in the conversation, or on the
+ * line is due: only when several agents speak in the chat, or on the
  * first answer after the speaker changed. A history that is forgotten at
  * restart would silently skip the line for the first answer after a change,
  * so it is persisted next to the pairings and read back before the first
@@ -50,7 +50,7 @@ export class PersistentSpeakerHistoryStore implements SpeakerHistoryStore {
     this.writes = this.writes.then(() => this.persist(conversationKey, entry));
   }
 
-  /** Read the stored history of a conversation into memory (once). */
+  /** Read the stored history of a chat into memory (once). */
   async hydrate(conversationKey: string): Promise<void> {
     if (this.hydrated.has(conversationKey)) return;
     this.hydrated.add(conversationKey);

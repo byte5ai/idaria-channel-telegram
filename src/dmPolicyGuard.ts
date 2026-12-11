@@ -1,6 +1,6 @@
 /**
  * Pre-turn DM-policy gate. Decides whether an incoming private-chat
- * message from a Telegram user is allowed to drive an orchestrator turn.
+ * message from a Telegram user is allowed to drive an agent turn.
  *
  * Three modes (see manifest.yaml setup.dm_policy):
  *
@@ -8,7 +8,7 @@
  * - `'pairing'` (default, and the fallback for a missing or unknown
  *   value, #1998): unbound users are
  *   refused with a polite "Bitte erst koppeln"-reply that does NOT leak
- *   the pairing UI URL (operator hands out the QR/deeplink out-of-band).
+ *   the pairing UI URL (administrator hands out the QR/deeplink out-of-band).
  *   Bound users (DmBinding present) pass.
  * - `'disabled'`: every DM is silently ignored — bot looks dead in DMs.
  *   Use case: bot only operates in groups, DMs are not a feature.
@@ -63,7 +63,7 @@ export interface DmPolicyDecision {
 
 
 /**
- * Returns whether the DM should proceed to the orchestrator turn, plus
+ * Returns whether the DM should proceed to the agent turn, plus
  * an optional refusal-message text to send first.
  *
  * Pure function over (policy, telegram_user_id, store-state). Side-effects

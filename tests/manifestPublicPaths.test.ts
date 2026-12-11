@@ -7,7 +7,7 @@
  * webhook mode (found live on 2026-11-23, idaria-channel-telegram#8).
  *
  * The declared prefixes must be exactly the two webhook mounts and must not
- * open the admin router, which is for signed-in operators only.
+ * open the admin router, which is for signed-in administrators only.
  */
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';

@@ -1,5 +1,5 @@
 /**
- * Convert orchestrator-emitted CommonMark/GFM-ish markdown into the
+ * Convert agent-emitted CommonMark/GFM-ish markdown into the
  * narrow HTML subset Telegram's Bot-API accepts under
  * `parse_mode: 'HTML'`.
  *
@@ -22,7 +22,7 @@
  * - Links `[label](url)`: `<a href="url">label</a>`.
  * - Strikethrough `~~text~~`: `<s>text</s>` (GFM extension).
  *
- * Caller responsibility: this is meant for orchestrator-produced text
+ * Caller responsibility: this is meant for agent-produced text
  * which is "trusted" prose with markdown formatting. For user-supplied
  * raw text that must be rendered as-is (no markdown processing), call
  * {@link escapeHtml} directly.

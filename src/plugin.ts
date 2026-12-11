@@ -82,7 +82,7 @@ export async function activate(
   // Phase 5B: kernel-published deps (turnContext, memoryStore) sourced
   // via ctx.services. The kernel publishes 'turnContext' early in main()
   // (its AsyncLocalStorage namespace must be the SAME instance the
-  // orchestrator plugin uses); 'memoryStore' is published by the
+  // agent runtime plugin uses); 'memoryStore' is published by the
   // @idaria/memory plugin during tool-runtime activation.
   const turnContext = ctx.services.get<TurnContextModule>('turnContext');
   if (!turnContext) {
@@ -211,10 +211,10 @@ export async function activate(
     core.log('info', 'kernel has no roster registry — conversation roster not registered');
   }
 
-  // Native facilitators (#2043, issue #8): can the bot `asChannelKey` moderate
+  // Native moderators (#2043, issue #8): can the bot `asChannelKey` moderate
   // a group (activated, reads every message, may post), and what a group
   // offers (text and native polls). Without a readiness provider the kernel
-  // refuses every facilitation on Telegram.
+  // refuses every moderation on Telegram.
   const runtimeFor = (key: string | undefined) => fleet.runtimeFor(key);
   if (typeof core.registerReadinessProvider === 'function') {
     core.registerReadinessProvider(ctx.agentId, createTelegramReadinessProvider(runtimeFor));
@@ -222,7 +222,7 @@ export async function activate(
   core.registerMeetingSourceProvider?.(ctx.agentId, createTelegramMeetingSource(runtimeFor));
   core.log(
     'info',
-    `native facilitators: readiness=${typeof core.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}, meetingSource=${typeof core.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, membershipEvents=${membershipEvents ? 'on' : 'kernel<B1'}`,
+    `native moderators: readiness=${typeof core.registerReadinessProvider === 'function' ? 'on' : 'kernel<2043'}, meetingSource=${typeof core.registerMeetingSourceProvider === 'function' ? 'on' : 'kernel<2043'}, membershipEvents=${membershipEvents ? 'on' : 'kernel<B1'}`,
   );
 
   // Native "/" menu of the installation's own bot: /agent, /agents. The
@@ -316,7 +316,7 @@ export async function activate(
   }
 
   await dropStoredAdminToken(ctx.secrets, (level, message) => core.log(level, message));
-  // Operator-admin surface: pairings, DM bindings, group activations, and the
+  // Admin surface: pairings, DM bindings, group activations, and the
   // static UI for them (adminMount.ts).
   const disposeAdmin = mountTelegramAdmin({
     core,

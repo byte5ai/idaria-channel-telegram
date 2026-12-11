@@ -132,7 +132,7 @@ async function withAdmin(
 }
 
 describe('#1995 — admin API with kernel account links', () => {
-  it('lists accounts only under an operator session', async () => {
+  it('lists accounts only under an administrator session', async () => {
     const { links } = fakeLinks();
     await withAdmin(links, async (call) => {
       assert.equal((await call('GET', '/accounts')).status, 403);
@@ -144,7 +144,7 @@ describe('#1995 — admin API with kernel account links', () => {
     });
   });
 
-  it('a pairing names an account the kernel offers, with the operator cookie', async () => {
+  it('a pairing names an account the kernel offers, with the administrator cookie', async () => {
     const { links, calls } = fakeLinks();
     await withAdmin(links, async (call) => {
       const res = await call('POST', '/pairings', { userId: ANNA }, COOKIE);

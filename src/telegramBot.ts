@@ -1,7 +1,7 @@
 /**
  * Telegram channel adapter. Speaks the Bot API directly via fetch — no
  * third-party SDK. Handles the inbound Update envelope (message +
- * callback_query) and drives the orchestrator; every outgoing message leaves
+ * callback_query) and drives the agent; every outgoing message leaves
  * through telegramEmitter.ts.
  *
  * Scope (v1):
@@ -628,7 +628,7 @@ export interface TelegramBotOptions {
    * a process-local store; the plugin passes a persistent one.
    */
   speakerHistory?: SpeakerHistoryReader;
-  /** Inbound events for native facilitators and card answers; feature-detected in plugin.ts. */
+  /** Inbound events for native moderators and card answers; feature-detected in plugin.ts. */
   conversationMessages?: TelegramConversationMessages;
   /** Joins and leaves for the kernel (shared by every bot; deduplicates). Absent = not emitted. */
   membershipEvents?: TelegramMembershipEvents;
@@ -698,7 +698,7 @@ const MAX_INBOUND_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_UNADDRESSED_CHATS = 1_000;
 
 /** The notice for a turn nobody answers when the kernel gave no notice of its own. */
-const NO_AGENT_TEXT = 'Für diese Unterhaltung ist kein Agent eingerichtet.';
+const NO_AGENT_TEXT = 'Für diesen Chat ist kein Agent eingerichtet.';
 
 /** An agent's own bot the kernel does not know (any more) as that agent's identity. */
 const UNOWNED_BOT_TEXT = 'Dieser Bot ist gerade keinem Agenten zugeordnet und antwortet deshalb nicht.';
@@ -792,7 +792,7 @@ export class TelegramBot {
 
   /**
    * The keys a turn is resolved on, narrowest first. The installation's own
-   * bot: the chat, then its `@username` and bare username (operator bindings).
+   * bot: the chat, then its `@username` and bare username (administrator bindings).
    * An agent's own bot: its bot key only — that bot answers as its agent or
    * not at all.
    */
@@ -830,7 +830,7 @@ export class TelegramBot {
 
   /**
    * Handle bot's own membership change. Used for group auto-allowlisting
-   * (S+7.6 Sub-Commit 5): when a paired DM operator adds the bot to a
+   * (S+7.6 Sub-Commit 5): when a paired DM administrator adds the bot to a
    * group, we persist a GroupActivation so subsequent group messages
    * pass the group-state check in runTurn(). Other transitions
    * (promote-to-admin, kick, leave) are logged but not acted on.
@@ -891,10 +891,10 @@ export class TelegramBot {
     console.log(
       `[telegram] group activated chat=${String(upd.chat.id)} (${activation.chatTitle}) by harness=${adderBinding.harnessIdentityId} (${adderBinding.harnessIdentityLabel}) via my_chat_member auto-allowlist`,
     );
-    // The announced entry: who added the bot, for a facilitator waiting for it.
+    // The announced entry: who added the bot, for a moderator waiting for it.
     this.membershipEvents?.botAdded(upd.chat, upd.new_chat_member.user, upd.from, upd.date);
 
-    // DM-Confirm to the operator. Best-effort — if the operator has
+    // DM-Confirm to the administrator. Best-effort — if the administrator has
     // blocked the bot's DMs, the send fails silently and only the log
     // captures the activation. Telegram delivers DMs to user IDs even
     // without a prior /start, since the user has chatted with the bot
@@ -1028,7 +1028,7 @@ export class TelegramBot {
     // become inbound attachments + an implicit caption-or-default text.
     // Pure-text messages still take the original text path. The download
     // waits until every gate passed: a group message that is not for the bot
-    // (privacy off, facilitation) is never fetched.
+    // (privacy off, moderation) is never fetched.
     const hasImage = hasInboundImage(message);
     // Files the channel does not read (PDF, voice, stickers, ...): reported to
     // the person after the access gates, never silently dropped (#1999).
@@ -1044,7 +1044,7 @@ export class TelegramBot {
       return;
     }
     const hasContent = rawText.length > 0 || hasImage;
-    // For images without caption, give the orchestrator a generic
+    // For images without caption, give the agent a generic
     // "describe this" prompt so vision-flow doesnt choke on empty text.
     const text = rawText.length > 0
       ? rawText
@@ -1084,7 +1084,7 @@ export class TelegramBot {
         if (decision.refusal) {
           await this.emitter.sendSystem(message.chat.id, decision.refusal);
         }
-        // disabled-mode: silent — log a marker so operators can audit
+        // disabled-mode: silent — log a marker so administrators can audit
         console.log(
           `[telegram] dm refused chat=${String(message.chat.id)} user=telegram:${String(message.from.id)} policy=${this.dmPolicy}`,
         );
@@ -1093,7 +1093,7 @@ export class TelegramBot {
     }
 
     // Group/supergroup gate (S+7.6): silent ignore for not-yet-activated
-    // groups. Bot stays invisible until a paired DM operator adds it
+    // groups. Bot stays invisible until a paired DM administrator adds it
     // (handled in handleChatMemberUpdate). Marcel-decision: spammers
     // shouldn't see "this group is not activated" replies; silent =
     // no probe-leak.
@@ -1118,7 +1118,7 @@ export class TelegramBot {
       // group server-side delivery quirks.
       const isAddressed = this.isBotAddressedInGroup(message);
       this.noteUnaddressed(message, isAddressed);
-      // The record for a facilitation the kernel subscribed to comes before the
+      // The record for a moderation the kernel subscribed to comes before the
       // mention gate: it concerns messages that need not mention the bot.
       // Only what a person said or showed is recorded: a lone sticker or
       // voice message carries nothing the engine could read.
@@ -1129,7 +1129,7 @@ export class TelegramBot {
         );
         return;
       }
-      // Strip the leading bot mention from userMessage so the orchestrator
+      // Strip the leading bot mention from userMessage so the agent
       // sees a clean prompt (e.g. "@telebitch_bot was geht" → "was geht").
       // Use caption_entities when the source text was the caption
       // (image-with-caption messages keep entities under caption_entities).
@@ -1212,7 +1212,7 @@ export class TelegramBot {
 
   /**
    * The inbound path that is not a turn (spec 2042 criterion 30): a message of
-   * a conversation the kernel subscribed an agent to (`all`: the engine drives,
+   * a chat the kernel subscribed an agent to (`all`: the engine drives,
    * the adapter starts no turn; `addressed`: what addresses the bot is
    * recorded and the ordinary turn still runs). The kernel matches a typed
    * answer to a question it posted as text by this event (`replyToMessageId`,
@@ -1249,7 +1249,7 @@ export class TelegramBot {
   /**
    * Detect photo[] or image-MIME document on the message, getFile + CDN-
    * download bytes, base64-encode, return an attachment list ready to
-   * hand to the orchestrator.
+   * hand to the agent.
    *
    * Telegram limits:
    * - photos: max 10MB per variant, server gives multiple sizes — we
@@ -1421,7 +1421,7 @@ export class TelegramBot {
   /**
    * Remove the bot's @-mention from the start of the text — only used in
    * group/supergroup chats after isBotAddressedInGroup returned true. The
-   * orchestrator should see a clean prompt without "@telebitch_bot " noise.
+   * agent should see a clean prompt without "@telebitch_bot " noise.
    * Conservative: only strips if the mention is the FIRST token.
    */
   private stripBotMention(
@@ -1449,7 +1449,7 @@ export class TelegramBot {
    * click on a stale link returns the polite-expired reply, NOT an error.
    *
    * If the same telegram_user_id is already bound to a DIFFERENT harness
-   * identity, we OVERWRITE — the operator just issued a new pairing for
+   * identity, we OVERWRITE — the administrator just issued a new pairing for
    * this user, intentional rebinding. Logged for audit.
    */
   private async handleStartWithToken(input: {
@@ -1488,7 +1488,7 @@ export class TelegramBot {
     if (!pending) {
       await this.emitter.sendSystem(
         input.chat.id,
-        'Dieser Pairing-Link ist abgelaufen oder bereits verwendet. Bitte lass dir vom Operator einen neuen Link generieren.',
+        'Dieser Pairing-Link ist abgelaufen oder bereits verwendet. Bitte lass dir vom Administrator einen neuen Link generieren.',
       );
       return;
     }
@@ -1496,7 +1496,7 @@ export class TelegramBot {
     const locale = systemLocaleOf(input.from.language_code);
     const linked = pending.linkOfferId ? await this.redeemAccountLink(input.from, pending.linkOfferId) : undefined;
     if (linked === null) {
-      // The operator meant a person and the kernel did not link them: no
+      // The administrator meant a person and the kernel did not link them: no
       // binding, so nobody chats under a link that does not exist.
       await this.emitter.sendSystem(input.chat.id, linkFailedText(locale));
       return;
@@ -1719,7 +1719,7 @@ export class TelegramBot {
             // under the speaker the resolver announced. Without one there is
             // nobody to say it as: the typing indicator (renewed every 4 s)
             // carries the wait, which beats a line under a wrong or no name.
-            // A facilitator posts through this bot during its turn (the
+            // A moderator posts through this bot during its turn (the
             // handshake, a ballot); an acknowledgement after that would
             // announce work that was already shown (telegram#8).
             sendAck: async (text) => {
@@ -1777,7 +1777,7 @@ export class TelegramBot {
         // History append skipped for blocking `ask_user_choice` / slot-picker
         // turns — the "answer" there is a clarification prompt, not a real
         // response — and for management-layer notices (`/agent Mira`,
-        // "agent unavailable"), which are not part of the conversation with
+        // "agent unavailable"), which are not part of the chat with
         // the agent. Post-S+7.5: both are discriminated via `interactive.kind`.
         const isBlockingInteractive =
           result.interactive?.kind === 'choice' ||

@@ -1,11 +1,11 @@
 /**
- * Readiness and the meeting source for native facilitators (#2043, #2091,
+ * Readiness and the meeting source for native moderators (#2043, #2091,
  * byte5ai/idaria-channel-telegram#8).
  *
  * Readiness: can the bot `asChannelKey` moderate this group: is it there, may
  * it read messages that do not mention it, can it post? The kernel refuses a
- * facilitation (and a linked session going live) until the answer is
- * `ready`, and the facilitator says in the chat what is missing, so every
+ * moderation (and a linked session going live) until the answer is
+ * `ready`, and the moderator says in the chat what is missing, so every
  * message here is written for the people who have to fix it.
  *
  * Telegram facts this rests on (https://core.telegram.org/bots/features#privacy-mode):
@@ -22,7 +22,7 @@
  * Meeting source: a Telegram group is a chat, never a meeting. It takes text
  * and native poll answers and gives text and native polls; without this
  * snapshot the kernel would report the text-only baseline and the
- * facilitator would never post a poll here.
+ * moderator would never post a poll here.
  */
 
 import type { ChannelReadinessProvider, MeetingSourceProvider } from '@idaria/channel-sdk';
@@ -71,7 +71,7 @@ async function checkReadiness(
   const chatId = parseChatId(conversationId);
   if (chatId === undefined) return notReady('unsupported_conversation', `'${conversationId}' is not a Telegram chat id`);
   if (chatId > 0) {
-    return notReady('unsupported_conversation', 'a private chat with the bot cannot be moderated; a facilitation runs in a group');
+    return notReady('unsupported_conversation', 'a private chat with the bot cannot be moderated; a moderation runs in a group');
   }
   const name = bot.username ? `@${bot.username}` : `bot ${String(bot.botId)}`;
   let isActivated: boolean;

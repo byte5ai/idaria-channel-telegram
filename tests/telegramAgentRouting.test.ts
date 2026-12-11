@@ -234,7 +234,7 @@ describe('criterion 30 — choosing an agent works through plain text, the chann
     });
   }
 
-  it('selection exchanges are not part of the conversation history', async () => {
+  it('selection exchanges are not part of the chat history', async () => {
     const h = harness();
     h.answers.push({ text: 'x', speaker: { kind: 'system' }, systemNotice: notice('agent_selected', 'Ok.') });
     await h.bot.handleUpdate(privateText('/agent Mira', 22));

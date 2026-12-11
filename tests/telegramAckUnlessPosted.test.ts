@@ -1,5 +1,5 @@
 /**
- * telegram#8 live run: a facilitator's turn posts through this bot itself (the
+ * telegram#8 live run: a moderator's turn posts through this bot itself (the
  * handshake, the ballot) while the turn runs. The pace acknowledgement after
  * that ("Ich kümmere mich darum …") announces work that was already shown, so
  * it is left out once this bot posted into the chat during the turn.
@@ -53,7 +53,7 @@ const settle = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
 };
 
-/** A slow agent that, like a facilitator, posts into the chat itself before it answers. */
+/** A slow agent that, like a moderator, posts into the chat itself before it answers. */
 function postingAgent(postIntoChat: (chatId: number) => Promise<void>) {
   let release: (text: string) => void = () => undefined;
   const chat = async (input: { origin?: { conversationId?: string } }) => {

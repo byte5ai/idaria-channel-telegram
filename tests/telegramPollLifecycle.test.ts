@@ -1,5 +1,5 @@
 /**
- * Review fixes for native facilitators (byte5ai/idaria-channel-telegram#13):
+ * Review fixes for native moderators (byte5ai/idaria-channel-telegram#13):
  *  - multiple-answer polls for approval votes (`multipleAnswers`, idaria#2155);
  *  - a runoff round stops the earlier poll of the same step (`stopPoll`);
  *  - a refused poll is followed by the options as text;

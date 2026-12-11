@@ -6,7 +6,7 @@
  *
  * Substantially smaller than the Teams shim: Telegram does not consume
  * RunTracePayload (no run-trace panel rendering), TopicDetector (deferred —
- * v1 passes history straight to the orchestrator), Adaptive-Card config,
+ * v1 passes history straight to the agent), Adaptive-Card config,
  * or SSO machinery (Telegram has no OBO flow — calendar tools surface
  * `sso_unavailable`).
  *
@@ -115,7 +115,7 @@ export interface ConversationHistoryStore {
  *
  * A shim rather than a re-export for the same reason everything else in this
  * file is one: the plugin is versioned independently of the kernel and installs
- * against whatever `@idaria/channel-sdk` a deployment already ships. A named
+ * against whatever `@idaria/channel-sdk` an instance already ships. A named
  * import of `TurnOrigin` would make this package fail to build against every
  * SDK released before the type existed; a structural mirror keeps the object
  * assignable the moment the kernel's `ChatTurnInput.origin` lands, and inert
@@ -174,7 +174,7 @@ export interface ChatTurnInput {
   userTimeZone?: string;
   /**
    * S+7.7+ — inbound attachments. Telegram populates `bytesBase64` for
-   * image kinds (after getFile + CDN download), kernel-side orchestrator
+   * image kinds (after getFile + CDN download), kernel-side agent runtime
    * builds multimodal Anthropic content[] when present.
    */
   attachments?: Array<{

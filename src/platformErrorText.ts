@@ -8,11 +8,11 @@
  *  - **A stable code.** Lower snake case, one per failure class, never built
  *    from platform text. Where the contract has a `code` field, that field
  *    keeps its contract value; the code of this module rides in the sentence,
- *    so the operator finds the log line from what they see.
+ *    so the administrator finds the log line from what they see.
  *  - **A fixed sentence** written here, in English. It may carry the HTTP
  *    status. It never carries the platform's error text, a response body, a
  *    URL, a token or a platform id: the kernel hands these strings to models
- *    and into the operator UI.
+ *    and into the admin UI.
  *  - **The original goes to the server log** under the same code
  *    ({@link logPlatformError}), from an allow-list of fields.
  */

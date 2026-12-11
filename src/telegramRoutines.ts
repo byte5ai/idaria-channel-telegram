@@ -6,7 +6,7 @@
  *  - Every turn opens the kernel's routines scope (`beginRoutineTurn`): who
  *    the person is and where a later delivery goes. Only then does the
  *    kernel offer the agent its trigger tools and `manage_routine`. The
- *    delivery ref names the conversation and, on an agent's own bot, that
+ *    delivery ref names the chat and, on an agent's own bot, that
  *    bot (`asChannelKey`, `tg:<botId>`).
  *  - The proactive send (`publishProactiveSend('telegram', …)`) delivers a
  *    trigger's or routine's message through exactly the bot the ref names:
@@ -33,7 +33,7 @@ export interface TelegramDeliveryRef {
   readonly kind: 'channel';
   readonly channelId: string;
   readonly conversationId: string;
-  /** The agent's own bot the conversation runs through; absent = the installation's bot. */
+  /** The agent's own bot the chat runs through; absent = the installation's bot. */
   readonly asChannelKey?: string;
 }
 

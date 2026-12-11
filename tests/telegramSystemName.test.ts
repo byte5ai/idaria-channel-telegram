@@ -1,7 +1,7 @@
 /**
  * The system texts of the bot (pairing welcome, bare /start greeting, the
  * refusal for an unpaired DM, the group-activation notice) name the system
- * the operator configured (`system_name`, default "idaria"), never a
+ * the administrator configured (`system_name`, default "idaria"), never a
  * hard-coded product name. The welcome after pairing reads
  * "Willkommen zum <Name> System" / "Welcome to the <Name> system", followed
  * by the identity the chat is connected as.

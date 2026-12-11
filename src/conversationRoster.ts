@@ -2,7 +2,7 @@
  * The Telegram conversation roster for the kernel (`ConversationRosterProvider`,
  * spec 2042 §5.11 audience floor, issue #7).
  *
- * The kernel asks "who is in this conversation?" before it lets an agent use
+ * The kernel asks "who is in this chat?" before it lets an agent use
  * member-scoped memory or reach data a room may not see. The answer has to be
  * honest about how much Telegram let this bot read:
  *

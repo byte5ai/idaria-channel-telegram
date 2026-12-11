@@ -14,8 +14,8 @@
  * cards as numbered text. Nothing else is attached: no buttons, no reactions,
  * no footers, no follow-up lists. The only declared decoration this channel
  * renders is the AI disclosure line, which already is part of `answer.text`
- * according to the operator's frequency setting (#2087). Everything an
- * answer carries beyond that (verifier badge, consulted agents, disclaimer,
+ * according to the administrator's frequency setting (#2087). Everything an
+ * answer carries beyond that (fact-check badge, consulted agents, disclaimer,
  * follow-ups) stays in the structured answer.
  *
  * The installation's own bot is shared: several agents answer through it

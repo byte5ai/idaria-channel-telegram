@@ -1,5 +1,5 @@
 /**
- * byte5ai/idaria#2355 — the admin API uses the operator's idaria session, and
+ * byte5ai/idaria#2355 — the admin API uses the administrator's idaria session, and
  * only that. Cross-site writes are refused.
  */
 import { describe, it } from 'node:test';
@@ -31,7 +31,7 @@ async function answerTo(method: string, headers: Record<string, string>): Promis
 }
 
 describe('Telegram admin auth (idaria#2355)', () => {
-  it('accepts the operator session and ignores a bearer token', async () => {
+  it('accepts the administrator session and ignores a bearer token', async () => {
     const { base, close } = await serve(async (c) => (c === COOKIE ? { email: 'op@example.com' } : null));
     try {
       assert.equal((await fetch(`${base}/x`, { headers: { cookie: COOKIE } })).status, 200);

@@ -1,7 +1,7 @@
 /**
  * Agents' own Telegram bots (spec 2042 §5.3, §8 item 20).
  *
- * An operator gives an agent a bot of its own: a token from @BotFather,
+ * An administrator gives an agent a bot of its own: a token from @BotFather,
  * entered on the agent's page in idaria. The kernel hands it to
  * {@link createTelegramAgentIdentityProvider} once; this plugin checks it with
  * `getMe`, keeps it in its own vault (`agent_bot_token_<botId>`), starts the
@@ -279,7 +279,7 @@ export const BOOT_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 60_000, 3
 /**
  * Start every agent bot whose token is in the vault (boot), all at once and
  * without holding up activation. A token Telegram REJECTS stays where it is
- * and the bot stays stopped: the operator sees it on the agent page and
+ * and the bot stays stopped: the administrator sees it on the agent page and
  * replaces or removes it. Any other failure (Telegram unreachable during a
  * deploy) is retried with backoff, the last delay repeating.
  */

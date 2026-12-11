@@ -17,7 +17,7 @@ identity:
     - "communication"
 
 compat:
-  # The kernel that ships agent channel identities (plugin-api 1.79.0, S7):
+  # The kernel that ships a bot of its own per agent (plugin-api 1.79.0, S7):
   # registerAgentIdentityProvider, asChannelKey per bot, agent_own_bot, the
   # proactive send's speaker and disposer, RoutineTurnInput.conductorBinding.
   # 0.6.0 raises it to 1.82.0: the conversation provider implements `react`
@@ -34,10 +34,10 @@ compat:
 lifecycle:
   entry: "dist/plugin.js"
 
-# S+7.7 — Self-contained operator-admin UI bundled in the plugin (vanilla
+# S+7.7 — Self-contained admin UI bundled in the plugin (vanilla
 # HTML+CSS+JS at dist/ui/index.html, mounted via core.registerRouter).
 # When the plugin is 'active', web-dev's store-detail page embeds this
-# path as an iframe so the operator never leaves the UI to manage pairings,
+# path as an iframe so the administrator never leaves the UI to manage pairings,
 # DM bindings, and group activations.
 # Pointing at index.html explicitly avoids the express.static directory
 # redirect (301 → trailing-slash) which Next would surface to the browser
@@ -71,7 +71,7 @@ setup:
 
       ### 2. Public URL vs. long-polling
       - **Public HTTPS host**: set **Public HTTPS Base-URL** to the origin of
-        the middleware (e.g. `https://bot.example.com`), not of the web UI.
+        the kernel (e.g. `https://bot.example.com`), not of the web UI.
         Telegram delivers updates to `<base>/api/telegram/webhook`; grant the
         public paths `/api/telegram/webhook` and `/api/telegram/agent-bots` on
         the plugin page, or the kernel's session gate refuses them.
@@ -81,7 +81,7 @@ setup:
       ### 3. DM policy
       **DM-Auth-Policy** controls who may DM the bot: `pairing` (default — users
       pair via a QR deep-link first), `open` (anyone with the username), or
-      `disabled`. Group access is handled separately when a paired operator adds
+      `disabled`. Group access is handled separately when a paired administrator adds
       the bot to a group.
     de: |
       ## Telegram-Bot anlegen
@@ -104,7 +104,7 @@ setup:
 
       ### 2. Public-URL vs. Long-Polling
       - **Öffentlicher HTTPS-Host**: **Public HTTPS Base-URL** auf die Origin
-        der Middleware setzen (z.B. `https://bot.example.com`), nicht die der
+        des Kernels setzen (z.B. `https://bot.example.com`), nicht die der
         Web-UI. Telegram liefert Updates an `<base>/api/telegram/webhook`; gib
         auf der Plugin-Seite die öffentlichen Pfade `/api/telegram/webhook` und
         `/api/telegram/agent-bots` frei, sonst weist die Session-Prüfung des
@@ -116,7 +116,7 @@ setup:
       **DM-Auth-Policy** steuert, wer den Bot per DM anschreiben darf: `pairing`
       (Standard — Nutzer koppeln sich erst via QR-Deeplink), `open` (jeder mit
       dem Username) oder `disabled`. Gruppen-Zugriff wird separat geregelt, wenn
-      ein gekoppelter Operator den Bot in eine Gruppe hinzufügt.
+      ein gekoppelter Administrator den Bot in eine Gruppe hinzufügt.
   fields:
     - key: "telegram_bot_token"
       type: "secret"
@@ -126,7 +126,7 @@ setup:
     - key: "telegram_public_base_url"
       type: "string"
       label: "Public HTTPS Base-URL für den Webhook"
-      help: "Vollständige HTTPS-Origin, auf der die Middleware öffentlich erreichbar ist (z.B. `https://bot.example.com`), nicht die der Web-UI. Der Webhook braucht außerdem die Freigabe der öffentlichen Pfade `/api/telegram/webhook` und `/api/telegram/agent-bots` auf der Plugin-Seite. Telegram registriert den Webhook unter `<base>/api/telegram/webhook` mit dem konfigurierten Secret-Token. Leer lassen → Plugin nutzt Long-Polling (getUpdates) als Fallback — gut für lokale dev ohne ngrok/cloudflared."
+      help: "Vollständige HTTPS-Origin, auf der der Kernel öffentlich erreichbar ist (z.B. `https://bot.example.com`), nicht die der Web-UI. Der Webhook braucht außerdem die Freigabe der öffentlichen Pfade `/api/telegram/webhook` und `/api/telegram/agent-bots` auf der Plugin-Seite. Telegram registriert den Webhook unter `<base>/api/telegram/webhook` mit dem konfigurierten Secret-Token. Leer lassen → Plugin nutzt Long-Polling (getUpdates) als Fallback — gut für lokale dev ohne ngrok/cloudflared."
       required: false
     - key: "dm_policy"
       type: "enum"
@@ -197,7 +197,7 @@ permissions:
     outbound:
       - "api.telegram.org"
   # The two webhook mounts. Telegram POSTs updates without an idaria session,
-  # so the kernel's session gate answers them 401 unless the operator grants
+  # so the kernel's session gate answers them 401 unless the administrator grants
   # these prefixes. Each handler authenticates the request itself: Telegram
   # echoes the bot's webhook secret in `X-Telegram-Bot-Api-Secret-Token`, and
   # a request without the right secret is refused before any update is read.
@@ -219,7 +219,7 @@ integrations:
 # happens via DefaultChannelRegistry, not the ServiceRegistry.
 #
 # Hard-required (capability-resolver enforces these before activate()):
-#   - `chatAgent@^1` — the orchestrator-published ChatAgentBundle. Channel
+#   - `chatAgent@^1` — the ChatAgentBundle published by the agent runtime. Channel
 #     late-resolves it via `ctx.services.get<ChatAgentBundle>('chatAgent')`
 #     and feeds `bundle.agent` into the TelegramBot. Without it the channel
 #     has nothing to delegate user turns to, so we hard-block (S+10-4b).
@@ -230,7 +230,7 @@ integrations:
 #
 # `requires:` (genuinely cannot activate without it, AND a plugin manifest
 # declares the matching `provides:` so the capability resolver can resolve it):
-#   - `chatAgent@^1`   — orchestrator-published ChatAgentBundle; activate()
+#   - `chatAgent@^1`   — ChatAgentBundle published by the agent runtime; activate()
 #                        throws when absent.
 #   - `memoryStore@^1` — the pairing store is backed by it; activate() throws
 #                        when absent. Published by `@idaria/memory` /
@@ -245,7 +245,7 @@ integrations:
 # without a resolver edge — used where NO plugin manifest provides the name, so
 # a `requires:` entry would be permanently unresolved and drop the channel from
 # the eligible set):
-#   - `turnContext@1`     — published by the middleware kernel
+#   - `turnContext@1`     — published by the kernel
 #                           (`middleware/src/index.ts`), not by a plugin.
 #                           activate() throws when absent, but a `requires:`
 #                           entry could never resolve.

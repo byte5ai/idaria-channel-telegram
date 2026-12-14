@@ -27,7 +27,7 @@ compat:
   # to 1.137.0, the first that reads `memory.person_paths` (ADR 0426). 0.12.0
   # raises it to 1.139.0, the first with the caller-bound service contracts of
   # idaria ADR 0446 (`ChannelDirectoryRegistry` of channel-sdk 0.4.0, the typed
-  # refusal of plugin-api). The next release raises it to 2.0.0, the kernel that
+  # refusal of plugin-api). 0.13.0 raises it to 2.0.0, the kernel that
   # renamed its code names to the glossary (byte5ai/idaria#2978): chatId,
   # chatDelivery, ChatSendProvider, ctx.adminSession.
   core: ">=2.0.0 <3.0"
@@ -159,7 +159,7 @@ playbook:
     oder in Gruppen/Supergroups; Channel-Posts werden ignoriert. Der Channel
     ownt /api/telegram/webhook (in HTTPS-Webhook-Modus) oder pollt aktiv via
     getUpdates (LP-Modus). Gruppen-Roster via getChatAdministrators
-    (Bot-API-Limitierung — non-admin Members bleiben für die Agent-Runtime
+    (Bot-API-Limitierung — non-admin Members bleiben für die Agentenlaufzeit
     unsichtbar). Antworten sind Klartext ohne Buttons, Reaktionen oder
     Fußzeilen. Neben dem eigenen Bot der Installation kann jeder Agent einen
     eigenen Bot haben (Token auf der Agent-Seite in idaria, Schlüssel
@@ -248,7 +248,7 @@ integrations:
 # a `requires:` entry would be permanently unresolved and drop the channel from
 # the eligible set):
 #   - `turnContext@1`     — published by the kernel
-#                           (`middleware/src/index.ts`), not by a plugin.
+#                           (`kernel/src/index.ts`), not by a plugin.
 #                           activate() throws when absent, but a `requires:`
 #                           entry could never resolve.
 #   - `channelDirectoryRegistry@1` — kernel-side; lists the bot, activated

@@ -53,7 +53,7 @@ next to it, **one bot per agent** (spec 2042 §5.3):
 
 1. In @BotFather, `/newbot`, named like the agent (for example "Mira", username
    `mira_idaria_bot`). Optional: `/setprivacy` → Disable, `/setuserpic`.
-2. In idaria, **Operator → Agents → the agent → Channels → Own bots →
+2. In idaria Admin, **Agents → the agent → Channels → Own bots →
    Telegram**: paste the token and connect.
 
 The kernel hands the token to this plugin once; the plugin checks it with
@@ -86,7 +86,7 @@ with its own derived secret, or long-polling) and returns the routing key
 
 Agents without a bot of their own are reached through the installation's own
 bot with `/agent` (below). Its routing key is `tg:<botId>` too; the administrator
-can still bind it or a chat to an agent (Operator → Channels).
+can still bind it or a chat to an agent (idaria Admin → Channels).
 
 ### Choosing an agent: `/agent`, `/agents`
 

@@ -11,7 +11,7 @@ import { TELEGRAM_CHANNEL_TYPE, telegramTurnOrigin } from '@idaria/channel-teleg
  * ## What this suite is actually guarding
  *
  * The kernel's `memoryAxesForOrigin` decides which memory tiers an origin
- * reaches, and `middleware/test/memoryAxesForOrigin.test.ts` proves that
+ * reaches, and `kernel/test/memoryAxesForOrigin.test.ts` proves that
  * decision against the §2 table — for literal shapes written by hand in that
  * file. This suite is the other half of the seam: that the shapes this plugin
  * really emits are those shapes. Neither suite alone catches a producer that

@@ -5,7 +5,7 @@
  * person is told per file why it was not read, and the turn text carries a
  * note, so the agent does not answer as if the file had been seen.
  *
- * Reading PDF or Office files is a core topic (an attachment seam for
+ * Reading PDF or Office files is a kernel topic (an attachment seam for
  * channels), not this plugin's.
  */
 

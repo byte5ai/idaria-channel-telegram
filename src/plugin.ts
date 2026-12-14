@@ -87,7 +87,7 @@ export async function activate(
   const turnContext = ctx.services.get<TurnContextModule>('turnContext');
   if (!turnContext) {
     throw new Error(
-      'turnContext service not published — kernel must publish it before channel activation (see middleware/src/index.ts).',
+      'turnContext service not published — kernel must publish it before channel activation (see kernel/src/index.ts).',
     );
   }
   const memoryStore = ctx.services.get<MemoryStore>('memoryStore');

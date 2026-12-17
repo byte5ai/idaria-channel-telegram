@@ -114,7 +114,8 @@ answers it.
 **Which key a selection hangs on.** The kernel stores `/agent` selections at the
 key the resolver is called with, plus the sender's principal. The bot probes
 the chat id, `@<bot_username>` and the bare username (all with the sender's
-principal and language, `de`/`en` from Telegram's `language_code`) and uses the
+principal and language, `de`/`en` from the language of the message, else from
+Telegram's `language_code`) and uses the
 key where something is actually decided: an agent's own bot wins, then a
 selection or binding (chat before bot), then the instance's default-agent
 table, which every key reports alike and which therefore never shadows a
@@ -128,6 +129,18 @@ resolver ends in a short notice, not in another agent.
 When no agent may answer a turn (agent disabled, not available to you, nothing
 bound) the kernel says why in a `system` notice and the plugin posts it. It is
 never an agent's answer, and there is no fallback agent.
+
+**A failed turn.** The person gets a fixed notice, never the error itself (that
+goes to the server log). With a kernel that rejects `chat()` with a branded
+`ChatTurnError` (idaria ADR 0404) the notice names where the turn stopped (the
+language model, a limit, or the system), says that no action of the request was
+completed, and ends with `Reference: <id>`: the id the kernel's `turn failed`
+log line and the web chat's support id show. Any other failure gets the notice
+for its kind (model unreachable, answer not delivered, generic). The notice,
+the pace acknowledgement, the notice for a file the bot cannot read and the
+kernel's routing notices are in the language
+the person wrote in (German or English); the Telegram client language decides
+only when the message shows no language (a name, a number, a link).
 
 ### What answers look like
 

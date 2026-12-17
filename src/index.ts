@@ -43,8 +43,13 @@ export {
   TelegramApiError,
   classifyTurnFailure,
   failureNoticeText,
+  turnFailedNoticeText,
+  turnFailureNoticeText,
+  turnFailureOf,
+  type TurnFailure,
   type TurnFailureKind,
 } from './failureNotices.js';
+export { messageLocale, turnNoticeLocale } from './messageLocale.js';
 export {
   createTelegramChannelDirectory,
   registerChannelDirectory,

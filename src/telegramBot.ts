@@ -70,7 +70,14 @@ import {
   type UnreadableFile,
 } from './inboundFiles.js';
 import { attachmentsMissingNote, type AttachmentReader } from './attachmentDelivery.js';
-import { classifyTurnFailure, failureNoticeText, TelegramApiError } from './failureNotices.js';
+import {
+  classifyTurnFailure,
+  failureNoticeText,
+  TelegramApiError,
+  turnFailureNoticeText,
+  turnFailureOf,
+} from './failureNotices.js';
+import { turnNoticeLocale } from './messageLocale.js';
 import {
   TelegramEmitter,
   type EmissionRecord,
@@ -717,14 +724,6 @@ const ROUTING_UNAVAILABLE_TEXT =
   'Ich kann gerade nicht klären, welcher Agent hier antwortet. Bitte versuch es gleich nochmal.';
 
 /**
- * The language of kernel notices and of the pace acknowledgement: English for
- * clients set to English, otherwise German (the channel's own texts are German).
- */
-function localeOf(from: TelegramUser | undefined): 'de' | 'en' {
-  return /^en\b/i.test(from?.language_code ?? '') ? 'en' : 'de';
-}
-
-/**
  * The agent commands Telegram clients send WITHOUT the `@Bot` suffix in a
  * group where only one bot knows the command. The addressing filter lets them
  * through: requiring the suffix would make `/agent` from the "/" menu dead in
@@ -1173,6 +1172,7 @@ export class TelegramBot {
       ).text;
     }
 
+    const localeText = userMessage;
     const inbound = hasImage ? await this.collectInboundImages(message) : { images: [], dropped: [] };
     const notRead = [...unreadable, ...inbound.dropped];
     if (notRead.length > 0) {
@@ -1181,7 +1181,7 @@ export class TelegramBot {
       );
       await this.emitter.sendSystem(
         message.chat.id,
-        unreadableNoticeText(notRead, systemLocaleOf(message.from?.language_code)),
+        unreadableNoticeText(notRead, turnNoticeLocale(localeText, message.from?.language_code)),
       );
     }
     // Nothing the agent could answer: no text and no image that was read.
@@ -1197,6 +1197,7 @@ export class TelegramBot {
       messageId: message.message_id,
       ...(message.reply_to_message ? { replyToMessageId: message.reply_to_message.message_id } : {}),
       userMessage,
+      localeText,
       attachments: inboundImages,
     });
   }
@@ -1598,6 +1599,11 @@ export class TelegramBot {
     /** The `message_id` the person replied to (private turns state it in the origin). */
     replyToMessageId?: number;
     userMessage: string;
+    /**
+     * What the person wrote, without the bot mention and the channel's own
+     * notes: the text whose language the channel's notices follow.
+     */
+    localeText?: string;
     attachments?: Array<{
       kind: 'image' | 'file' | 'audio' | 'video';
       url: string;
@@ -1646,7 +1652,9 @@ export class TelegramBot {
     // Which agent answers is the kernel's decision (S1 contract): `bound` with
     // the speaker known up front, or `reject` with a notice. The sender is
     // routed by the SDK's principal form, the same string the origin carries.
-    const locale = localeOf(input.from);
+    // The language of kernel notices, the pace acknowledgement and the failure
+    // notice: the language of the message, else the client's.
+    const locale = turnNoticeLocale(input.localeText ?? input.userMessage, input.from?.language_code);
     const resolution = resolveAgentForTurn(
       this.channelResolver,
       this.routingKeys(input.chat.id),
@@ -1715,6 +1723,7 @@ export class TelegramBot {
                     priorTurns: priorTurns.map((t) => ({
                       userMessage: t.userMessage,
                       assistantAnswer: t.assistantAnswer,
+                      ...(t.speaker ? { speaker: t.speaker } : {}),
                     })),
                   }
                 : {}),
@@ -1807,6 +1816,18 @@ export class TelegramBot {
               delivery.missingAttachments.length > 0
                 ? `${result.text}\n\n${attachmentsMissingNote(delivery.missingAttachments)}`
                 : result.text,
+            // Who answered: after `/agent` the next agent reads this history
+            // too and must not take this answer for its own.
+            ...(result.speaker.kind === 'agent'
+              ? {
+                  speaker: {
+                    kind: 'agent',
+                    agentId: result.speaker.agentId,
+                    slug: result.speaker.slug,
+                    displayName: result.speaker.displayName,
+                  },
+                }
+              : {}),
             at: Date.now(),
           });
         }
@@ -1817,11 +1838,12 @@ export class TelegramBot {
         );
       } catch (err) {
         // The full error stays in the log; the person gets a fixed notice
-        // for its kind (#2000).
-        const kind = classifyTurnFailure(err);
+        // for its stage (with the reference) or its kind.
+        const failure = turnFailureOf(err);
+        const kind = failure ? `stage:${failure.stage}` : classifyTurnFailure(err);
         console.error(`[telegram] turn failed (kind=${kind}, chat=${String(input.chat.id)}):`, err);
         try {
-          await this.emitter.sendSystem(input.chat.id, failureNoticeText(kind, locale));
+          await this.emitter.sendSystem(input.chat.id, turnFailureNoticeText(err, locale));
         } catch (noticeErr) {
           console.error(
             `[telegram] failure notice could not be sent (chat=${String(input.chat.id)}): ${noticeErr instanceof Error ? noticeErr.message : String(noticeErr)}`,

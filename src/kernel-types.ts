@@ -83,9 +83,27 @@ export interface TurnContextModule {
 // Conversation history — mirror of src/services/conversationHistory.ts
 // ---------------------------------------------------------------------------
 
+/**
+ * Who gave a replayed answer: the agent speaker the kernel stamped on it.
+ * Structural mirror of the agent `Speaker` of `@idaria/plugin-api`, the shape
+ * `PriorTurn.speaker` of `@idaria/channel-sdk` 0.6.0 takes.
+ */
+export interface ReplayedAnswerSpeaker {
+  readonly kind: 'agent';
+  readonly agentId: string;
+  readonly slug: string;
+  readonly displayName: string;
+}
+
 export interface ConversationTurn {
   userMessage: string;
   assistantAnswer: string;
+  /**
+   * The agent that gave `assistantAnswer`. One history serves every agent of
+   * the chat (`/agent` switches), so the agent answering next must learn
+   * which earlier answers were not its own.
+   */
+  speaker?: ReplayedAnswerSpeaker;
   /** Unix millis of the user message. */
   at: number;
 }
@@ -167,7 +185,11 @@ export interface ChatTurnInput {
    * byte-identical to today's behaviour. No flag day in either direction.
    */
   origin?: TurnOriginShim;
-  priorTurns?: Array<{ userMessage: string; assistantAnswer: string }>;
+  /**
+   * `speaker` is read by a kernel with `@idaria/channel-sdk` 0.6.0 or newer;
+   * an older one ignores it and replays every answer as the agent's own.
+   */
+  priorTurns?: Array<{ userMessage: string; assistantAnswer: string; speaker?: ReplayedAnswerSpeaker }>;
   extraSystemHint?: string;
   freshCheck?: boolean;
   ssoAssertion?: string;

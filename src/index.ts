@@ -63,7 +63,7 @@ export {
 } from './attachmentDelivery.js';
 export { markdownToTelegramHtml } from './markdownToHtml.js';
 export { splitForTelegram, splitPlainText, TELEGRAM_MESSAGE_LIMIT } from './messageSplit.js';
-export { PendingReplyStore, pendingReplyKey } from './pendingReplies.js';
+export { pendingReplyKey } from './pendingReplies.js';
 export { OwnPosts } from './ownPosts.js';
 export { PersistentSpeakerHistoryStore } from './speakerHistory.js';
 export { BOT_COMMANDS, registerBotCommands } from './botCommands.js';

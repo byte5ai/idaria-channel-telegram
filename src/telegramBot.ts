@@ -8,7 +8,7 @@
  * - Text messages → ChatAgent.chat → emitter.sendAnswer(...) (plain text via
  *   the SDK renderer; no buttons, reactions or footers — see telegramEmitter.ts)
  * - Choice / slot questions as numbered text; the typed number or label is
- *   turned back into the value (pendingReplies.ts)
+ *   turned back into the value (channel SDK typed replies, pendingReplies.ts)
  * - Group rosters via getChatAdministrators (best-effort; non-admin members
  *   stay invisible — Bot API gives no public membership listing)
  *
@@ -24,13 +24,17 @@ import {
   isNoReply,
   logNoReplyDrop,
   DEFAULT_PACE_PROFILE,
+  InMemoryPendingInteractiveStore,
   InMemorySpeakerHistoryStore,
   channelUserPrincipal,
+  rememberInteractive,
+  resolveTypedInteractiveReply,
   parsePrincipal,
   runPacedTurn,
   turnPrincipal,
   type ChannelPaceProfile,
   type PaceClock,
+  type PendingInteractiveStore,
   unsharedConversationScope,
   type ScopeId,
 } from '@idaria/channel-sdk';
@@ -80,7 +84,7 @@ import {
   type SpeakerHistoryReader,
 } from './telegramEmitter.js';
 import type { TelegramRoutineTurn } from './telegramRoutines.js';
-import { PendingReplyStore, pendingReplyKey } from './pendingReplies.js';
+import { pendingReplyKey } from './pendingReplies.js';
 import { telegramBotKey, type TelegramConversationMessages } from './conversationMessages.js';
 import type { TelegramMembershipEvents } from './membershipEvents.js';
 import type { TelegramPollStore } from './telegramPolls.js';
@@ -628,8 +632,13 @@ export interface TelegramBotOptions {
   memberTracker?: GroupMemberTracker;
   /** Drops a chat's cached roster after a membership change. */
   invalidateRoster?: (chatId: number) => void;
-  /** How long a numbered question stays answerable by number or label. */
-  pendingReplyTtlMs?: number;
+  /**
+   * The numbered questions shown and not yet answered, per person and chat.
+   * Defaults to the SDK's process-local store.
+   */
+  pendingInteractives?: PendingInteractiveStore;
+  /** Epoch milliseconds for the typed-reply lifetime; defaults to `Date.now`. */
+  now?: () => number;
   /**
    * Who spoke in which chat (drives the plain name line, INV-4). Defaults to
    * a process-local store; the plugin passes a persistent one.
@@ -738,7 +747,8 @@ export class TelegramBot {
   private readonly emitter: TelegramEmitter;
   private readonly paceProfile: ChannelPaceProfile;
   private readonly paceClock: PaceClock | undefined;
-  private readonly pendingReplies: PendingReplyStore;
+  private readonly pendingInteractives: PendingInteractiveStore;
+  private readonly now: () => number;
   private readonly pairingStore: PairingStore;
   private readonly pairingTokens: PairingTokenRegistry;
   private readonly accountLinks: AccountLinks | undefined;
@@ -774,7 +784,8 @@ export class TelegramBot {
     });
     this.agentBot = opts.agentBot === true;
     this.routineTurn = opts.routineTurn;
-    this.pendingReplies = new PendingReplyStore(opts.pendingReplyTtlMs);
+    this.pendingInteractives = opts.pendingInteractives ?? new InMemoryPendingInteractiveStore();
+    this.now = opts.now ?? Date.now;
     this.paceProfile = opts.paceProfile ?? TELEGRAM_PACE_PROFILE;
     this.paceClock = opts.paceClock;
     this.pairingStore = opts.pairingStore;
@@ -1153,10 +1164,12 @@ export class TelegramBot {
     // (plain-text parity for choice cards, spec §5.14).
     // A lone sticker or voice message answers no pending question.
     if (hasContent) {
-      userMessage = this.pendingReplies.resolve(
+      userMessage = resolveTypedInteractiveReply(
+        this.pendingInteractives,
         pendingReplyKey(message.chat.id, message.from?.id),
         userMessage,
-      );
+        this.now(),
+      ).text;
     }
 
     const localeText = userMessage;
@@ -1778,9 +1791,11 @@ export class TelegramBot {
           return;
         }
         const delivery = await this.emitter.sendAnswer(input.chat.id, result);
-        this.pendingReplies.remember(
+        rememberInteractive(
+          this.pendingInteractives,
           pendingReplyKey(input.chat.id, input.from?.id),
           result.interactive,
+          this.now(),
         );
 
         // History append skipped for blocking `ask_user_choice` / slot-picker

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The plugin description no longer promises contributions of other agents as "Name: …". A consulted colleague answers in a group through its own bot, and a one-to-one chat has no consultation (byte5ai/idaria#3267).
+
 ## 0.12.1
 
 - The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.

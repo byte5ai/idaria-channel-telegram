@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The notice for a failed turn names the stage and carries the reference (byte5ai/idaria#3165). A branded `ChatTurnError` (idaria ADR 0404, in `@idaria/channel-sdk` 0.4.0, the current devDependency) is read by shape: a `model` failure says the language model call failed, `limit` and `internal` get their own sentence, each says that no action of the request was completed, and the notice ends with `Reference: <id>` (`Referenz:` in German), the id of the kernel's `turn failed` log line. An unknown or missing stage reads as `internal`; a reference that is not a plain id is left out. An unbranded failure keeps the notice for its kind. The log line now says `kind=stage:<stage>` for a branded failure. No new kernel contract, no `compat.core` change.
+- The failure notice, the pace acknowledgement, the notice for an answer without a speaker, the notice for a file the bot cannot read and the locale handed to the agent resolver follow the language of the message (German or English, the kernel's function-word rule of idaria ADR 0331, ignoring mentions, bot commands, links and code) instead of the Telegram client language (byte5ai/idaria#3202). The client language decides only when the message shows no language. Suggested version: 0.12.2.
+
 ## 0.12.1
 
 - The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.

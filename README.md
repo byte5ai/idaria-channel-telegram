@@ -142,7 +142,11 @@ Plain text, like a colleague's message.
 - **Notices** from the kernel (agent unavailable, selection confirmed) are plain
   system text, never under an agent's name.
 - **Questions with options** arrive as a numbered list. Reply with the number
-  or the label.
+  or the label within up to 24 hours (the channel SDK's lifetime for a shown
+  question, the same as in Slack and WhatsApp). The question is kept in memory
+  only, so a restart or plugin update drops it. Your next text message after
+  the question answers it or moves on, and a later reply is an ordinary
+  message.
 - **Not sent:** buttons, follow-up lists, 👀 reactions, verifier badges, consulted
   footers, disclaimers. They are not declared decorations for Telegram in the
   SDK's registry. The AI disclosure line is part of the text and follows the

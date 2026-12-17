@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a numbered or label reply to a choice, topic or slot question resolved to the option's value only for ten minutes; after that the agent got the bare number (byte5ai/idaria#3178). The plugin now uses the channel SDK's typed-reply helpers (`InMemoryPendingInteractiveStore`, `rememberInteractive`, `resolveTypedInteractiveReply`) instead of its own store, so a question stays answerable for up to the SDK's 24 hours (in memory, so a restart drops it) (`PENDING_INTERACTIVE_TTL_MS`), as in Slack and WhatsApp. Still one-shot per person and chat. A picked meeting slot now sends the SDK's text, which names `book_meeting` and the `slotId`, instead of "Bitte buche den Slot …".
+- Removed: the export `PendingReplyStore` and the bot option `pendingReplyTtlMs`; the bot takes `pendingInteractives` (an SDK `PendingInteractiveStore`) and `now` instead. Needs `@idaria/channel-sdk` 0.4.0 (already the devDependency; every kernel within `compat.core` `>=1.139.0` ships it), no new `compat.core` floor.
+
 ## 0.12.1
 
 - The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.

@@ -60,7 +60,7 @@ describe('#1993 — outgoing files', () => {
       attachments: [{ url: 'http://localhost:8080/diagrams/dl/d1.png', altText: 'Ablauf', kind: 'image' } as never],
     });
     await h.bot.handleUpdate(privateText('zeichne'));
-    assert.deepEqual(uploads.map((u) => [u.method, u.fileName]), [['photo', 'd1.png']]);
+    assert.deepEqual(uploads.map((u) => [u.method, u.fileName]), [['photo', 'Ablauf.png']]);
   });
 
   it('a foreign URL is still sent by URL', async () => {
@@ -181,5 +181,43 @@ describe('#1993 — outgoing files', () => {
     assert.equal(attachmentReaderOf({}), undefined);
     const reader = attachmentReaderOf({ readAttachment: async () => { throw new Error('boom'); } });
     assert.deepEqual(await reader!('http://x/y'), { ok: false, reason: 'failed' });
+  });
+});
+
+describe('#3270 — a diagram is named by its title, never by its storage key', () => {
+  const KEY = '91944aa2c0ffee48752b2';
+  const diagram = (altText: string) =>
+    ({ url: `http://localhost:8080/diagrams/dl/default%2F${KEY}.png?sig=abc`, altText, kind: 'image' }) as never;
+
+  it('an undelivered diagram is named by its title in the notice and in the history', async () => {
+    const { h, base } = rig(() => ({ ok: false, reason: 'not_found' }));
+    h.answers.push({ text: 'Hier der Ablauf.', speaker: speakerA, attachments: [diagram('Ablauf Urlaubsantrag')] });
+    await h.bot.handleUpdate(privateText('zeichne', 6));
+    assert.match(String(base.sent.at(-1)?.params['text']), /Die Datei „Ablauf Urlaubsantrag\.png“ konnte nicht zugestellt werden\./);
+    await h.bot.handleUpdate(privateText('und?', 6));
+    const history = JSON.stringify(h.turns.at(-1));
+    assert.match(history, /attachment not delivered: \\"Ablauf Urlaubsantrag\.png\\"/);
+    assert.doesNotMatch(history, /default\//);
+  });
+
+  it('without a title the name is the last part of the key, without its prefix', async () => {
+    const { h, base } = rig(() => ({ ok: false, reason: 'not_found' }));
+    h.answers.push({ text: 'x', speaker: speakerA, attachments: [diagram('')] });
+    await h.bot.handleUpdate(privateText('zeichne'));
+    assert.match(String(base.sent.at(-1)?.params['text']), new RegExp(`„${KEY}\\.png“`));
+  });
+
+  it('a title cannot add a path or a line break to the name', async () => {
+    const { h, base } = rig(() => ({ ok: false, reason: 'not_found' }));
+    h.answers.push({ text: 'x', speaker: speakerA, attachments: [diagram('Plan/Ist\nVergleich')] });
+    await h.bot.handleUpdate(privateText('zeichne'));
+    assert.match(String(base.sent.at(-1)?.params['text']), /„Plan Ist Vergleich\.png“/);
+  });
+
+  it('a diagram Telegram refuses as a photo is uploaded as a document under its title', async () => {
+    const { h, uploads } = rig(() => ({ ok: true, bytes: new Uint8Array(100), mediaType: 'image/png' }), { photoUploadFails: true });
+    h.answers.push({ text: 'x', speaker: speakerA, attachments: [diagram('Ablauf Urlaubsantrag')] });
+    await h.bot.handleUpdate(privateText('zeichne'));
+    assert.deepEqual(uploads.map((u) => [u.method, u.fileName]), [['document', 'Ablauf Urlaubsantrag.png']]);
   });
 });

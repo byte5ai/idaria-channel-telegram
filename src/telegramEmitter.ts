@@ -209,7 +209,7 @@ export class TelegramEmitter {
     const caption = markdownToTelegramHtml(attachment.altText.slice(0, MAX_CAPTION_SOURCE_LENGTH));
     const read = this.opts.readAttachment ? await this.opts.readAttachment(attachment.url) : undefined;
     const name = attachmentFileName(attachment.url, read?.ok ? read.fileName : undefined, attachment.altText);
-    if (read?.ok) return { name, delivered: await this.uploadAttachment(chatId, attachment.url, read, caption, speaker) };
+    if (read?.ok) return { name, delivered: await this.uploadAttachment(chatId, attachment.url, read, name, caption, speaker) };
     if (read && read.reason !== 'not_kernel_attachment') {
       console.error(`[telegram] attachment not readable from the kernel (${read.reason}): ${attachment.url}`);
       return { name, delivered: false };
@@ -221,6 +221,7 @@ export class TelegramEmitter {
     chatId: number,
     url: string,
     read: Extract<Awaited<ReturnType<AttachmentReader>>, { ok: true }>,
+    fileName: string,
     caption: string,
     speaker: EmissionRecord['speaker'],
   ): Promise<boolean> {
@@ -228,7 +229,7 @@ export class TelegramEmitter {
     if (!uploadPhoto || !uploadDocument) return this.sendAttachmentByUrl(chatId, url, caption, speaker);
     const file = {
       bytes: read.bytes,
-      fileName: attachmentFileName(url, read.fileName),
+      fileName,
       ...(read.mediaType ? { mediaType: read.mediaType } : {}),
     };
     if (isPhotoUpload(read.mediaType, read.bytes.byteLength)) {

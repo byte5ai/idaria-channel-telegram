@@ -5,6 +5,7 @@
 - The plugin description no longer promises contributions of other agents as "Name: …". A consulted colleague answers in a group through its own bot, and a one-to-one chat has no consultation (byte5ai/idaria#3267).
 - A turn with images the agent read is stored in the chat history with a note that it had images. Before, the next turn showed the agent its earlier answer without a source, and the agent took back correct values it had read from a photo as made up (byte5ai/idaria#3268).
 - An `_` or `__` with a letter or digit on its outer side stays text, as in CommonMark. Identifiers such as `err_…` references, `snake_case_name` and URLs with underscores arrive unchanged instead of losing their underscores to italics. `_word_`, `__word__` and `___word___` are formatted as before (byte5ai/idaria#3269).
+- A diagram is named by its title with the extension of its file, for example "Ablauf Urlaubsantrag.png": in the notice for a file that did not arrive, in the history note and for an upload. Before, a diagram that did not arrive was named by its storage key (`default/<sha256>.png`). Without a title the name is the last part of the URL, without a key prefix (byte5ai/idaria#3270).
 
 ## 0.12.1
 

@@ -214,3 +214,61 @@ describe('#1999 — files the bot cannot read', () => {
     assert.equal(h.turns.length, 0);
   });
 });
+
+describe('#3268 — a photo the agent read stays visible in the history', () => {
+  type Turn = { userMessage: string; attachments?: unknown[]; priorTurns?: Array<{ userMessage: string; assistantAnswer: string }> };
+  const photoMessage = (caption?: string) => ({
+    update_id: 4400,
+    message: {
+      message_id: 20,
+      from: { id: 3, is_bot: false, first_name: 'U' },
+      chat: { id: 3, type: 'private' as const },
+      date: 0,
+      photo: [{ file_id: 'p1', file_unique_id: 'u1', width: 10, height: 10 }],
+      ...(caption ? { caption } : {}),
+    },
+  });
+  const rig = () => {
+    const h = harness();
+    (h.api.client as unknown as { downloadFile: (id: string) => Promise<unknown> }).downloadFile = async () => ({
+      bytes: Buffer.from('jpg'),
+      sizeBytes: 3,
+      mediaType: 'image/jpeg',
+    });
+    h.answers.push({ text: 'Beleg 0815, 47,80 EUR.', speaker: speakerA });
+    return h;
+  };
+
+  it('the turn with the photo has the image and no note; the next turn sees a note in the history', async () => {
+    const h = rig();
+    await h.bot.handleUpdate(photoMessage('Welcher Betrag steht auf der Quittung?') as never);
+    const first = h.turns[0] as Turn;
+    assert.equal(first.userMessage, 'Welcher Betrag steht auf der Quittung?');
+    assert.equal(first.attachments?.length, 1);
+
+    await h.bot.handleUpdate(privateText('Und die Belegnummer?', 3));
+    const prior = (h.turns[1] as Turn).priorTurns ?? [];
+    assert.equal(prior.length, 1);
+    assert.equal(
+      prior[0]!.userMessage,
+      'Welcher Betrag steht auf der Quittung?\n\n[image attached and read in this turn; later turns no longer include it]',
+    );
+    assert.equal(prior[0]!.assistantAnswer, 'Beleg 0815, 47,80 EUR.');
+  });
+
+  it('a photo without a caption carries the note too', async () => {
+    const h = rig();
+    await h.bot.handleUpdate(photoMessage() as never);
+    await h.bot.handleUpdate(privateText('Und die Belegnummer?', 3));
+    const prior = (h.turns[1] as Turn).priorTurns ?? [];
+    assert.match(prior[0]!.userMessage, /\n\n\[image attached and read in this turn; later turns no longer include it\]$/);
+  });
+
+  it('a text turn is stored without a note', async () => {
+    const h = harness();
+    await h.bot.handleUpdate(privateText('Hallo', 3));
+    await h.bot.handleUpdate(privateText('Noch da?', 3));
+    const prior = (h.turns[1] as Turn).priorTurns ?? [];
+    assert.equal(prior[0]!.userMessage, 'Hallo');
+  });
+});

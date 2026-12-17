@@ -161,3 +161,16 @@ export function unreadableTurnNote(files: readonly UnreadableFile[]): string {
     .map((f) => `[attachment could not be read: "${labelOf(f, 'en')}"${f.mimeType ? ` (${f.mimeType})` : ''}: ${f.reason.replace(/_/g, ' ')}]`)
     .join('\n');
 }
+
+/**
+ * The note the stored history carries for a turn with images the agent read
+ * (byte5ai/idaria#3268). The images go into that turn only. Without the note,
+ * a later turn shows the agent an earlier answer with values from an image it
+ * no longer sees, and it takes back correct values as made up. The current
+ * turn does not need the note: it has the images themselves.
+ */
+export function readImagesHistoryNote(count: number): string {
+  return count === 1
+    ? '[image attached and read in this turn; later turns no longer include it]'
+    : `[${String(count)} images attached and read in this turn; later turns no longer include them]`;
+}

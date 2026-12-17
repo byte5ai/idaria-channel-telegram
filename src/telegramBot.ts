@@ -60,6 +60,7 @@ import type { GroupMemberTracker } from './groupMemberTracker.js';
 import type { PairingTokenRegistry } from './pairingTokens.js';
 import {
   fileOf,
+  readImagesHistoryNote,
   unreadableNoticeText,
   unreadableParts,
   unreadableTurnNote,
@@ -1784,8 +1785,14 @@ export class TelegramBot {
           result.interactive?.kind === 'slots';
         const isSystemNotice = result.speaker?.kind === 'system';
         if (!isBlockingInteractive && !isSystemNotice) {
+          const imagesRead = input.attachments?.filter((a) => a.kind === 'image').length ?? 0;
           this.history.append(sessionScope, {
-            userMessage: input.userMessage,
+            // Images the agent read are in this turn only; the history notes
+            // them, so a later turn does not take their values as made up.
+            userMessage:
+              imagesRead > 0
+                ? `${input.userMessage}\n\n${readImagesHistoryNote(imagesRead)}`
+                : input.userMessage,
             // A file that did not arrive is in the history as missing, so the
             // agent does not refer to it as delivered (#1993).
             assistantAnswer:

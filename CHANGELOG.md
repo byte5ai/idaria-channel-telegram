@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The plugin description no longer promises contributions of other agents as "Name: …". A consulted colleague answers in a group through its own bot, and a one-to-one chat has no consultation (byte5ai/idaria#3267).
+- A turn with images the agent read is stored in the chat history with a note that it had images. Before, the next turn showed the agent its earlier answer without a source, and the agent took back correct values it had read from a photo as made up (byte5ai/idaria#3268).
 
 ## 0.12.1
 

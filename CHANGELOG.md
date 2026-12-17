@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed: a turn no longer states `Europe/Berlin` as the person's time zone. Telegram reports none, so the kernel reads the turn's clock in the instance zone (`PROACTIVE_TIMEZONE`), the same zone the routines and triggers the turn creates run in (byte5ai/idaria#3204). No new `compat.core` floor; update together with the idaria core release that carries byte5ai/idaria#3204: an older kernel reads such a turn's clock in its built-in `Europe/Berlin` while the routines it creates use `PROACTIVE_TIMEZONE`.
+
 ## 0.12.1
 
 - The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.

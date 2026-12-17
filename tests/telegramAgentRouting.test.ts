@@ -216,6 +216,13 @@ describe('the turn origin states who and where in the SDK\'s terms', () => {
     assert.equal(origin['messageId'], String(update.message?.message_id));
     assert.deepEqual(origin['speaker'], { kind: 'telegram-chat', id: '77', displayName: 'User77' });
   });
+
+  it('states no time zone: Telegram reports none, so the kernel uses its instance zone', async () => {
+    const h = harness();
+    await h.bot.handleUpdate(privateText('hi', 77));
+    assert.equal(h.turns.length, 1);
+    assert.equal('userTimeZone' in (h.turns[0] as object), false);
+  });
 });
 
 describe('criterion 30 — choosing an agent works through plain text, the channel only passes it on', () => {

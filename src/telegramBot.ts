@@ -1708,7 +1708,8 @@ export class TelegramBot {
               ...(input.attachments && input.attachments.length > 0
                 ? { attachments: input.attachments }
                 : {}),
-              userTimeZone: 'Europe/Berlin',
+              // Telegram reports no zone for a person: the kernel falls back
+              // to the instance zone its routines and triggers use too.
             })),
           this.paceProfile,
           {

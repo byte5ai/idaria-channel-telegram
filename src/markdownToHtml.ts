@@ -223,7 +223,7 @@ function tryParseTableAt(
   return { parsed: { header, rows }, nextIndex: cursor };
 }
 
-function isTableRow(line: string): boolean {
+export function isTableRow(line: string): boolean {
   // Must start AND end with `|` (CommonMark requires the pipes; we don't
   // try to parse the looser pipe-separated-without-borders variant —
   // false positives there are common, e.g. `a | b | c` in prose).
@@ -231,18 +231,22 @@ function isTableRow(line: string): boolean {
   return trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.length >= 3;
 }
 
-function isTableSeparator(line: string): boolean {
+export function isTableSeparator(line: string): boolean {
   if (!isTableRow(line)) return false;
   const cells = splitTableCells(line);
   return cells.every((c) => /^:?-{3,}:?$/.test(c.trim()));
 }
 
+/**
+ * A `\|` is part of the cell, not a column border (GFM): the kernel escapes a
+ * `|` in a cell that way, for example in a page title (byte5ai/idaria#3271).
+ */
 function splitTableCells(line: string): string[] {
   return line
     .trim()
-    .replace(/^\||\|$/g, '')
-    .split('|')
-    .map((c) => c.trim());
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((c) => c.replace(/\\\|/g, '|').trim());
 }
 
 /**
@@ -266,8 +270,11 @@ function formatTable(t: ParsedTable): string {
   }
 
   // Detect leading row-index column ("#", "Nr.", or blank header + 1/2/3
-  // body values). When detected, the heading is "{n}. {col2}".
+  // body values). When detected, the heading is "{n}. {col2}". The count
+  // may start above 1: a long table cut into several messages goes on with
+  // its next row number (byte5ai/idaria#3271).
   const firstHeader = (t.header[0] ?? '').trim().toLowerCase();
+  const firstIndex = Number(cell(t.rows[0], 0));
   const firstColIsIndex =
     (firstHeader === '#' ||
       firstHeader === 'nr' ||
@@ -275,7 +282,7 @@ function formatTable(t: ParsedTable): string {
       firstHeader === '') &&
     t.rows.every((r, i) => {
       const v = cell(r, 0);
-      return /^\d+$/.test(v) && Number(v) === i + 1;
+      return /^\d+$/.test(v) && Number(v) === firstIndex + i;
     });
 
   const headingCol = firstColIsIndex ? 1 : 0;
@@ -285,7 +292,7 @@ function formatTable(t: ParsedTable): string {
   for (let rowIdx = 0; rowIdx < t.rows.length; rowIdx++) {
     const row = t.rows[rowIdx];
     const headingValue = cell(row, headingCol) || '—';
-    const headingPrefix = firstColIsIndex ? `${String(rowIdx + 1)}. ` : '';
+    const headingPrefix = firstColIsIndex ? `${String(firstIndex + rowIdx)}. ` : '';
     const fieldLines: string[] = [];
     for (let c = fieldStartCol; c < t.header.length; c++) {
       const name = (t.header[c] ?? '').trim();

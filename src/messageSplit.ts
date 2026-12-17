@@ -3,11 +3,15 @@
  * parsing), byte5ai/idaria#1989. An answer is cut into parts before it is
  * converted to HTML, so every part is valid HTML on its own: a cut never
  * falls inside a tag, and a fenced code block that spans a cut is closed at
- * the end of one part and opened again at the start of the next.
+ * the end of one part and opened again at the start of the next. A table that
+ * spans a cut repeats its header and separator rows at the start of the next
+ * part, so its rows there still read as a table (byte5ai/idaria#3271).
  *
  * Cuts prefer a paragraph break, then a line break, then a space; only a
  * single word longer than a part is cut hard.
  */
+
+import { isTableRow, isTableSeparator } from './markdownToHtml.js';
 
 /** Telegram's limit for the text of one message. */
 export const TELEGRAM_MESSAGE_LIMIT = 4096;
@@ -94,7 +98,8 @@ function visibleText(html: string): string {
 
 /**
  * Pack the lines of `text` into parts of at most `budget` characters,
- * keeping fenced code blocks balanced in every part.
+ * keeping fenced code blocks balanced in every part and repeating a table's
+ * head in a part that starts inside the table.
  */
 function packLines(text: string, budget: number): string[] {
   const parts: string[] = [];
@@ -102,46 +107,74 @@ function packLines(text: string, budget: number): string[] {
   let currentLength = 0;
   let openFence: string | undefined;
   let fenceAtPartStart: string | undefined;
+  /** The header and separator rows of the table the last line belongs to. */
+  let tableHead: readonly string[] | undefined;
+  /** How many lines at the start of `current` were carried over from the last part. */
+  let carried = 0;
 
-  const flush = (): void => {
+  const flush = (carryTableHead: boolean): void => {
     if (current.length === 0) return;
     const body = current.join('\n');
     const closed = openFence !== undefined ? `${body}\n\`\`\`` : body;
     parts.push(closed);
-    current = openFence !== undefined ? [openFence] : [];
-    currentLength = openFence !== undefined ? openFence.length + 1 : 0;
+    const carry = openFence !== undefined ? [openFence] : carryTableHead && tableHead ? [...tableHead] : [];
+    current = carry;
+    currentLength = carry.reduce((n, l) => n + l.length + 1, 0);
+    carried = carry.length;
     fenceAtPartStart = openFence;
   };
 
   for (const line of text.split('\n')) {
     for (const piece of cutLongLine(line, Math.max(1, budget - reserveFor(openFence)))) {
       const pieceLength = piece.length + 1;
-      const isOnlyReopenedFence = fenceAtPartStart !== undefined && current.length === 1;
-      if (currentLength + pieceLength > budget - reserveFor(openFence) && current.length > 0 && !isOnlyReopenedFence) {
-        flush();
+      const isOnlyCarried = carried > 0 && current.length === carried;
+      if (currentLength + pieceLength > budget - reserveFor(openFence) && current.length > 0 && !isOnlyCarried) {
+        flush(tableHead !== undefined && isTableRow(piece));
       }
+      const isOnlyReopenedFence = fenceAtPartStart !== undefined && carried > 0 && current.length === carried;
       if (FENCE.test(piece) && openFence !== undefined && isOnlyReopenedFence) {
         // The block ends right after a cut: the part would be an empty code
         // block. Drop the reopened fence instead of closing an empty one.
         current = [];
         currentLength = 0;
+        carried = 0;
         openFence = undefined;
         fenceAtPartStart = undefined;
         continue;
       }
+      const previous = current.at(-1);
       current.push(piece);
       currentLength += pieceLength;
       if (FENCE.test(piece)) {
         openFence = openFence === undefined ? fenceOpener(piece) : undefined;
       }
+      tableHead = nextTableHead(tableHead, previous, piece, openFence !== undefined);
     }
     // Prefer to cut after a paragraph: an empty line is a good place to end.
-    if (line.trim().length === 0 && currentLength > budget * 0.75) flush();
+    if (line.trim().length === 0 && currentLength > budget * 0.75) flush(false);
   }
   if (current.length > 0) {
     parts.push(current.join('\n'));
   }
   return parts;
+}
+
+/**
+ * The head of the table `piece` belongs to: set by a separator row right
+ * after a table row, kept by body rows, dropped by any other line. Rows in a
+ * code block are not a table.
+ */
+function nextTableHead(
+  head: readonly string[] | undefined,
+  previous: string | undefined,
+  piece: string,
+  inFence: boolean,
+): readonly string[] | undefined {
+  if (inFence || !isTableRow(piece)) return undefined;
+  if (previous !== undefined && isTableSeparator(piece) && isTableRow(previous) && !isTableSeparator(previous)) {
+    return [previous, piece];
+  }
+  return head;
 }
 
 /**

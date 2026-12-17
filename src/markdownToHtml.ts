@@ -17,6 +17,9 @@
  *   heading tag; bold-only is the visual approximation).
  * - Bold `**text**` / `__text__`: `<b>text</b>`.
  * - Italic `*text*` / `_text_`: `<i>text</i>` (only when not part of `**`/`__`).
+ * - An `_` or `__` with a letter or digit on its outer side stays text, as in
+ *   CommonMark: `snake_case_name`, `err_a and err_b` and URLs keep their
+ *   underscores.
  * - Inline code `` `code` ``: `<code>code</code>`.
  * - Fenced code ``` ```lang…``` ```: `<pre>…</pre>`.
  * - Links `[label](url)`: `<a href="url">label</a>`.
@@ -120,9 +123,12 @@ export function markdownToTelegramHtml(input: string): string {
     /\*\*([^\n*][^\n]*?)\*\*/g,
     (_match, inner: string) => `<b>${inner}</b>`,
   );
+  // `_` and `__` neither open after nor close before a letter or digit
+  // (CommonMark), so an underscore inside a word or URL stays text. Another
+  // `_` is allowed outside the bold pair, so `___both___` is bold and italic.
   working = working.replace(
-    /__([^\n_][^\n]*?)__/g,
-    (_match, inner: string) => `<b>${inner}</b>`,
+    /(^|[^\p{L}\p{N}])__([^\n_][^\n]*?)__(?![\p{L}\p{N}])/gu,
+    (_match, lead: string, inner: string) => `${lead}<b>${inner}</b>`,
   );
   // Italic — single `*` / `_`. Must NOT match inside an existing <b>.
   // Using a lookbehind/lookahead to require non-`*`/`_` neighbours.
@@ -131,7 +137,7 @@ export function markdownToTelegramHtml(input: string): string {
     (_match, lead: string, inner: string) => `${lead}<i>${inner}</i>`,
   );
   working = working.replace(
-    /(^|[^_])_([^\s_][^_\n]*?)_(?!_)/g,
+    /(^|[^\p{L}\p{N}_])_([^\s_][^_\n]*?)_(?![\p{L}\p{N}_])/gu,
     (_match, lead: string, inner: string) => `${lead}<i>${inner}</i>`,
   );
 

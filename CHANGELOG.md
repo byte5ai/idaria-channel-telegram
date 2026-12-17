@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The chat history keeps the agent that gave each answer and passes it on as `priorTurns[].speaker` (byte5ai/idaria#3168). After `/agent`, the agent answering now no longer takes the previous agent's answers for its own (it corrected and apologised for them). Read by a kernel with `@idaria/channel-sdk` 0.6.0 (the idaria kernel PR for byte5ai/idaria#3168); an older kernel ignores the field and behaves as before. The local shim types carry the field, so the exact devDependencies stay; no new `compat.core` floor. Suggested version: 0.12.2.
+
 ## 0.12.1
 
 - The admin routes take the operator's identity only from the kernel (idaria ADR 0449, byte5ai/idaria#2753). They are registered as session routes through `ctx.routes`.

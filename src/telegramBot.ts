@@ -1702,6 +1702,7 @@ export class TelegramBot {
                     priorTurns: priorTurns.map((t) => ({
                       userMessage: t.userMessage,
                       assistantAnswer: t.assistantAnswer,
+                      ...(t.speaker ? { speaker: t.speaker } : {}),
                     })),
                   }
                 : {}),
@@ -1792,6 +1793,18 @@ export class TelegramBot {
               delivery.missingAttachments.length > 0
                 ? `${result.text}\n\n${attachmentsMissingNote(delivery.missingAttachments)}`
                 : result.text,
+            // Who answered: after `/agent` the next agent reads this history
+            // too and must not take this answer for its own.
+            ...(result.speaker.kind === 'agent'
+              ? {
+                  speaker: {
+                    kind: 'agent',
+                    agentId: result.speaker.agentId,
+                    slug: result.speaker.slug,
+                    displayName: result.speaker.displayName,
+                  },
+                }
+              : {}),
             at: Date.now(),
           });
         }

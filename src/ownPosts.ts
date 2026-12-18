@@ -1,5 +1,5 @@
 /**
- * When this bot last posted into each chat. A facilitator's turn posts through
+ * When this bot last posted into each chat. A moderator's turn posts through
  * the bot itself while the turn runs (the handshake, a ballot); the pace
  * acknowledgement after that would announce work that was already shown
  * (telegram#8 live run). Telegram does not echo a bot's own messages back, so

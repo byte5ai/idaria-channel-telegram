@@ -7,9 +7,9 @@
  * The router never returns >=400 to Telegram for legitimate-looking calls
  * (only 401 on secret mismatch / 415 on bad content-type), because Telegram
  * will retry failed deliveries and exponentially back off. Update handling
- * runs fire-and-forget after a 200 ack so a slow orchestrator turn never
+ * runs fire-and-forget after a 200 ack so a slow agent turn never
  * blocks the Bot-API connection (Telegram's webhook timeout is 60s; an
- * orchestrator turn can exceed that).
+ * agent turn can exceed that).
  */
 
 import { Router, type Request, type Response } from 'express';
@@ -44,7 +44,7 @@ export function createTelegramWebhookRouter(deps: TelegramRouterDeps): Router {
       res.status(400).json({ ok: false, error: 'invalid_update' });
       return;
     }
-    // Ack first, dispatch async — orchestrator turns may exceed Telegram's
+    // Ack first, dispatch async — agent turns may exceed Telegram's
     // 60s webhook timeout otherwise.
     res.status(200).json({ ok: true });
     void deps.bot.handleUpdate(update).catch((err: unknown) => {

@@ -32,7 +32,7 @@ describe('criterion 29 — a normal answer is plain text', () => {
       text: 'Die Rechnung ist bezahlt.',
       speaker: speakerA,
       disclaimer: 'Nicht geprüft',
-      verifier: { status: 'verified' } as never,
+      factCheck: { status: 'verified' } as never,
       agentsConsulted: [{ agentId: 'x', displayName: 'X' }] as never,
       followUps: [{ label: 'Mehr', prompt: 'mehr' }],
     });

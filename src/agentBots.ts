@@ -1,7 +1,7 @@
 /**
  * Agents' own Telegram bots (spec 2042 §5.3, §8 item 20).
  *
- * An operator gives an agent a bot of its own: a token from @BotFather,
+ * An administrator gives an agent a bot of its own: a token from @BotFather,
  * entered on the agent's page in idaria. The kernel hands it to
  * {@link createTelegramAgentIdentityProvider} once; this plugin checks it with
  * `getMe`, keeps it in its own vault (`agent_bot_token_<botId>`), starts the
@@ -19,13 +19,13 @@ import type {
   AgentIdentityField,
   AgentIdentityProvider,
   AgentIdentityRefusal,
-  ConversationRoster,
-  ConversationRosterProvider,
-  ConversationRosterRequest,
+  ChatRoster,
+  ChatRosterProvider,
+  ChatRosterRequest,
 } from '@idaria/channel-sdk';
 
 import { errorMessage, type TelegramBotRuntime } from './botRuntime.js';
-import { telegramBotKey } from './conversationMessages.js';
+import { telegramBotKey } from './chatMessages.js';
 import { TELEGRAM_CHANNEL_TYPE, TelegramApiClient, type TelegramUser } from './telegramBot.js';
 import type { TelegramSendDeps } from './telegramSend.js';
 
@@ -127,21 +127,21 @@ export class TelegramBotFleet {
   }
 
   /** The roster as the bot `asChannelKey` sees it; no key = the installation's own bot. */
-  rosterProvider(): ConversationRosterProvider {
+  rosterProvider(): ChatRosterProvider {
     return {
       channelType: TELEGRAM_CHANNEL_TYPE,
-      getRoster: (conversationId: string, opts?: ConversationRosterRequest): Promise<ConversationRoster | undefined> => {
+      getRoster: (chatId: string, opts?: ChatRosterRequest): Promise<ChatRoster | undefined> => {
         const runtime = this.runtimeFor(opts?.asChannelKey);
-        return runtime ? runtime.roster.getRoster(conversationId, opts) : Promise.resolve(undefined);
+        return runtime ? runtime.roster.getRoster(chatId, opts) : Promise.resolve(undefined);
       },
     };
   }
 
   /** The agent bots that are members of this chat, cached for a minute. */
-  async presentIn(conversationId: string): Promise<readonly string[]> {
-    const chatId = Number(conversationId.replace(/^telegram:/, ''));
+  async presentIn(kernelChatId: string): Promise<readonly string[]> {
+    const chatId = Number(kernelChatId.replace(/^telegram:/, ''));
     if (!Number.isSafeInteger(chatId)) return [];
-    const cached = this.presence.get(conversationId);
+    const cached = this.presence.get(kernelChatId);
     if (cached && Date.now() - cached.at < PRESENCE_TTL_MS) return cached.keys;
     const checks = await Promise.all(
       [...this.agentBots.values()].map(async (runtime) => {
@@ -154,7 +154,7 @@ export class TelegramBotFleet {
       }),
     );
     const keys = checks.filter((k): k is string => k !== undefined);
-    this.presence.set(conversationId, { at: Date.now(), keys });
+    this.presence.set(kernelChatId, { at: Date.now(), keys });
     return keys;
   }
 
@@ -269,7 +269,7 @@ export function createTelegramAgentIdentityProvider(deps: AgentBotDeps): AgentId
       return { state: 'stopped', detail: 'the bot is not running in this installation (token missing or rejected)' };
     },
     defaultChannelKey: () => deps.fleet.default.botKey,
-    presentIn: (conversationId) => deps.fleet.presentIn(conversationId),
+    presentIn: (chatId) => deps.fleet.presentIn(chatId),
   };
 }
 
@@ -279,7 +279,7 @@ export const BOOT_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 60_000, 3
 /**
  * Start every agent bot whose token is in the vault (boot), all at once and
  * without holding up activation. A token Telegram REJECTS stays where it is
- * and the bot stays stopped: the operator sees it on the agent page and
+ * and the bot stays stopped: the administrator sees it on the agent page and
  * replaces or removes it. Any other failure (Telegram unreachable during a
  * deploy) is retried with backoff, the last delay repeating.
  */

@@ -10,13 +10,13 @@
  *
  * One file per binding so concurrent writes never race on a shared list,
  * and reads stay O(1) by ID. List operations (`listDmBindings`,
- * `listGroupActivations`) walk the prefix — fine for the operator-UI
+ * `listGroupActivations`) walk the prefix — fine for the admin UI
  * surface size we expect (dozens to low-hundreds).
  *
  * Concurrency note: memoryStore is filesystem-backed. The plugin runs
- * single-process today (one Telegram channel instance per middleware),
+ * single-process today (one Telegram channel instance per kernel),
  * so write-conflicts cannot happen without an admin tool simultaneously
- * editing the same file. That's an operator-error, not a runtime hazard.
+ * editing the same file. That's an administrator error, not a runtime hazard.
  */
 
 import type { MemoryStoreShim } from './kernel-types.js';
@@ -40,7 +40,7 @@ export interface DmBinding {
   telegramUserId: number;
   /** Opaque Harness-side identity. */
   harnessIdentityId: string;
-  /** Friendly label for the operator UI (no auth value). */
+  /** Friendly label for the admin UI (no auth value). */
   harnessIdentityLabel: string;
   /** Last-seen Telegram username (snapshot — may go stale). */
   telegramUsername?: string;
@@ -130,7 +130,7 @@ export class PairingStore {
         const body = await this.memory.readFile(e.virtualPath);
         out.push(parseJson<DmBinding>(body));
       } catch (err) {
-        // Skip corrupted entries — operator can clean up via UI later.
+        // Skip corrupted entries — administrator can clean up via UI later.
         console.warn(
           `[telegram] skipping corrupted dm binding ${e.virtualPath}: ${
             err instanceof Error ? err.message : String(err)

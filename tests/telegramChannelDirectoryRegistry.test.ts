@@ -1,7 +1,7 @@
 /**
  * idaria ADR 0446 — the kernel's `channelDirectoryRegistry@1` binds an entry
  * to the calling plugin and refuses a channel type the plugin does not hold.
- * A refusal costs the `/operator/channels` rows, not the activation.
+ * A refusal costs the `/admin/channels` rows, not the activation.
  */
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';

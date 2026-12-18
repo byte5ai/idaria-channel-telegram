@@ -3,9 +3,9 @@
  * ADR-0225 / ADR-0280).
  *
  * The kernel owns the link. This plugin never names the account a turn runs
- * as: the operator picks an account in the admin UI, the plugin asks the
- * kernel to OFFER a link (passing the operator's session cookie, from which
- * the kernel resolves the operator), and the bot REDEEMS the offer with the
+ * as: the administrator picks an account in the admin UI, the plugin asks the
+ * kernel to OFFER a link (passing the administrator's session cookie, from which
+ * the kernel resolves the administrator), and the bot REDEEMS the offer with the
  * sender of `/start <token>` — the Telegram account that proved it can open
  * the deep link.
  *
@@ -82,7 +82,7 @@ export function telegramTurnUserId(telegramUserId: number): string {
 }
 
 /**
- * HTTP status for a refusal the admin API passes on. A missing operator
+ * HTTP status for a refusal the admin API passes on. A missing administrator
  * session is 403, not 401: the admin UI replaces the whole page on a 401.
  */
 export function refusalStatus(reason: AccountLinkRefusal): number {

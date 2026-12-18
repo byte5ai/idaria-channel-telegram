@@ -1,7 +1,7 @@
 /**
  * The bot's native command menu (spec 2042 §5.3, issue #7).
  *
- * `/agent Mira` chooses which agent answers in this conversation, `/agent`
+ * `/agent Mira` chooses which agent answers in this chat, `/agent`
  * without a name clears that choice again, `/agents` lists the agents available
  * to the person. None of it is handled here: the channel only makes the
  * commands visible in Telegram's "/" menu and passes the text on unchanged
@@ -23,7 +23,7 @@ const COMMANDS_EN: readonly BotCommand[] = Object.freeze([
 ]);
 
 const COMMANDS_DE: readonly BotCommand[] = Object.freeze([
-  { command: 'agent', description: 'Gesprächspartner wählen: /agent Name. Ohne Name wird die Auswahl gelöscht' },
+  { command: 'agent', description: 'Agent wählen: /agent Name. Ohne Name wird die Auswahl gelöscht' },
   { command: 'agents', description: 'Zeigt die Agenten, die du hier nutzen kannst' },
 ]);
 

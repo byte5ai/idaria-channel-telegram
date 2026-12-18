@@ -2,7 +2,7 @@
  * The bot's own system texts: the pairing welcome, the bare `/start`
  * greeting, the refusal for an unpaired DM and the group-activation notice.
  *
- * They name the system the operator configured in the `system_name` setup
+ * They name the system the administrator configured in the `system_name` setup
  * field. Without one the system is called "idaria", so an installation never
  * shows another company's product name.
  */
@@ -29,7 +29,7 @@ export function systemLocaleOf(languageCode: string | undefined): SystemLocale {
  * The welcome after a pairing. The pairing allows this Telegram account to
  * chat with the bot; it does not link it to an idaria user (that needs the
  * kernel link of idaria ADR-0225, byte5ai/idaria#1995), so the text says
- * "allowed", never "connected as". The operator's label is named as the
+ * "allowed", never "connected as". The administrator's label is named as the
  * pairing's label only.
  */
 export function pairedWelcomeText(name: string, identityLabel: string, locale: SystemLocale): string {
@@ -75,8 +75,8 @@ export function linkedWelcomeText(name: string, accountName: string, locale: Sys
 /** The kernel refused the link of a pairing (offer used, expired, account gone). Nothing was paired. */
 export function linkFailedText(locale: SystemLocale): string {
   return locale === 'en'
-    ? 'This pairing link could not connect your account. Nothing was changed. Please ask the operator for a new link.'
-    : 'Dieser Pairing-Link konnte dein Konto nicht verbinden. Es wurde nichts geändert. Bitte lass dir vom Operator einen neuen Link geben.';
+    ? 'This pairing link could not connect your account. Nothing was changed. Please ask the administrator for a new link.'
+    : 'Dieser Pairing-Link konnte dein Konto nicht verbinden. Es wurde nichts geändert. Bitte lass dir vom Administrator einen neuen Link geben.';
 }
 
 export function greetingText(
@@ -86,8 +86,8 @@ export function greetingText(
 ): string {
   if (options.needsPairing) {
     return locale === 'en'
-      ? `Welcome to the ${name} system! Before you can ask me anything, your account has to be paired: ask the operator for a pairing link and open it here.`
-      : `Willkommen zum ${name} System! Bevor du mir Fragen stellen kannst, muss dein Konto gekoppelt werden: Bitte frag den Operator nach einem Pairing-Link und öffne ihn hier.`;
+      ? `Welcome to the ${name} system! Before you can ask me anything, your account has to be paired: ask the administrator for a pairing link and open it here.`
+      : `Willkommen zum ${name} System! Bevor du mir Fragen stellen kannst, muss dein Konto gekoppelt werden: Bitte frag den Administrator nach einem Pairing-Link und öffne ihn hier.`;
   }
   return locale === 'en'
     ? `Welcome to the ${name} system! You can ask me about your data.`
@@ -96,8 +96,8 @@ export function greetingText(
 
 export function notPairedText(name: string, locale: SystemLocale): string {
   return locale === 'en'
-    ? `You are not connected to the ${name} system yet. Please ask the operator for a pairing link.`
-    : `Du bist noch nicht mit dem ${name} System verbunden. Bitte frag den Operator nach einem Pairing-Link.`;
+    ? `You are not connected to the ${name} system yet. Please ask the administrator for a pairing link.`
+    : `Du bist noch nicht mit dem ${name} System verbunden. Bitte frag den Administrator nach einem Pairing-Link.`;
 }
 
 export interface GroupActivationFacts {

@@ -1,5 +1,5 @@
 /**
- * byte5ai/idaria#2001 — the keys /operator/channels lists are exactly the
+ * byte5ai/idaria#2001 — the keys /admin/channels lists are exactly the
  * ones a turn is resolved on.
  */
 import { describe, it } from 'node:test';

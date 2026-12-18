@@ -8,7 +8,7 @@
  * `chat()` with a branded `ChatTurnError` that names the stage and the turn's
  * reference. That notice names the stage and ends with the reference, the id
  * the kernel's log line and the web chat's support id show, so the person has
- * something to quote to the operator. Nothing of the error's message is read.
+ * something to quote to the administrator. Nothing of the error's message is read.
  * Any other failure (an older kernel, a Bot API error) keeps the notice for
  * its kind.
  */

@@ -1,5 +1,5 @@
 /**
- * Mounts the operator-admin surface under `/api/telegram/admin`: the API
+ * Mounts the admin surface under `/api/telegram/admin`: the API
  * through `ctx.routes` with `auth: 'session'`, so the kernel's rule for
  * signed-in routes applies (idaria ADR 0449), and the static UI under `/ui`.
  */
@@ -16,16 +16,16 @@ export interface TelegramAdminMountDeps {
   core: Pick<CoreApi, 'registerRouter' | 'log'>;
   channelId: string;
   routes: PluginContext['routes'];
-  operatorAuth: PluginContext['operatorAuth'];
+  adminSession: PluginContext['adminSession'];
   /** Folder of the built UI (`dist/ui`). */
   uiAssetsPath: string;
   botIdentity: { id: number; username?: string };
-  admin: Omit<TelegramAdminRouterDeps, 'identity' | 'operatorOf'>;
+  admin: Omit<TelegramAdminRouterDeps, 'identity' | 'adminOf'>;
 }
 
 /** Returns the disposer of the API route. */
 export function mountTelegramAdmin(deps: TelegramAdminMountDeps): () => void {
-  const { core, channelId, operatorAuth } = deps;
+  const { core, channelId, adminSession } = deps;
   // Up to 0.12.0 the API was a channel router at this prefix. The kernel keeps
   // such a mount until it restarts, so an update without a restart replaces
   // its router with an empty one, which passes every request on.
@@ -39,9 +39,9 @@ export function mountTelegramAdmin(deps: TelegramAdminMountDeps): () => void {
     );
     return () => undefined;
   }
-  const sessionPrincipal = operatorAuth?.sessionPrincipal?.bind(operatorAuth);
+  const sessionPrincipal = adminSession?.sessionPrincipal?.bind(adminSession);
   if (!sessionPrincipal) {
-    core.log('warn', 'kernel resolves no operator sessions (ctx.operatorAuth) — admin router NOT mounted.');
+    core.log('warn', 'kernel resolves no administrator sessions (ctx.adminSession) — admin router NOT mounted.');
     return () => undefined;
   }
 
@@ -51,13 +51,13 @@ export function mountTelegramAdmin(deps: TelegramAdminMountDeps): () => void {
     createTelegramAdminRouter({
       ...deps.admin,
       identity: { username, id: deps.botIdentity.id },
-      operatorOf: sessionPrincipal,
+      adminOf: sessionPrincipal,
     }),
     { auth: 'session' },
   );
   core.log(
     'info',
-    `Telegram admin mounted at ${ADMIN_PATH} (auth: operator session, UI: ${ADMIN_PATH}/ui/, mode=${deps.admin.webhookMode}, qr=${deps.admin.krokiBaseUrl ? 'on' : 'off'})`,
+    `Telegram admin mounted at ${ADMIN_PATH} (auth: administrator session, UI: ${ADMIN_PATH}/ui/, mode=${deps.admin.webhookMode}, qr=${deps.admin.krokiBaseUrl ? 'on' : 'off'})`,
   );
   return dispose;
 }
@@ -66,7 +66,7 @@ const STORED_ADMIN_TOKEN_KEY = 'telegram_admin_token';
 
 /**
  * Versions up to 0.12.0 could keep a token for the admin UI in the vault.
- * Nothing reads it any more, and without its setup field an operator cannot
+ * Nothing reads it any more, and without its setup field an administrator cannot
  * delete it.
  */
 export async function dropStoredAdminToken(

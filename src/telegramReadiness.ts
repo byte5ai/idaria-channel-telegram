@@ -1,11 +1,11 @@
 /**
- * Readiness and the meeting source for native facilitators (#2043, #2091,
+ * Readiness and the meeting source for native moderators (#2043, #2091,
  * byte5ai/idaria-channel-telegram#8).
  *
  * Readiness: can the bot `asChannelKey` moderate this group: is it there, may
  * it read messages that do not mention it, can it post? The kernel refuses a
- * facilitation (and a linked session going live) until the answer is
- * `ready`, and the facilitator says in the chat what is missing, so every
+ * moderation (and a linked session going live) until the answer is
+ * `ready`, and the moderator says in the chat what is missing, so every
  * message here is written for the people who have to fix it.
  *
  * Telegram facts this rests on (https://core.telegram.org/bots/features#privacy-mode):
@@ -22,7 +22,7 @@
  * Meeting source: a Telegram group is a chat, never a meeting. It takes text
  * and native poll answers and gives text and native polls; without this
  * snapshot the kernel would report the text-only baseline and the
- * facilitator would never post a poll here.
+ * moderator would never post a poll here.
  */
 
 import type { ChannelReadinessProvider, MeetingSourceProvider } from '@idaria/channel-sdk';
@@ -57,21 +57,21 @@ const ADMIN_STATUSES = new Set(['creator', 'administrator']);
 export function createTelegramReadinessProvider(lookup: TelegramReadinessLookup): ChannelReadinessProvider {
   return {
     channelType: TELEGRAM_CHANNEL_TYPE,
-    check: (conversationId, opts) => checkReadiness(lookup, conversationId, opts.asChannelKey),
+    check: (chatId, opts) => checkReadiness(lookup, chatId, opts.asChannelKey),
   };
 }
 
 async function checkReadiness(
   lookup: TelegramReadinessLookup,
-  conversationId: string,
+  kernelChatId: string,
   asChannelKey: string,
 ): Promise<ChannelReadinessReport> {
   const bot = lookup(asChannelKey.trim().toLowerCase());
   if (!bot) return notReady('no_identity', `no Telegram bot '${asChannelKey}' runs in this installation`);
-  const chatId = parseChatId(conversationId);
-  if (chatId === undefined) return notReady('unsupported_conversation', `'${conversationId}' is not a Telegram chat id`);
+  const chatId = parseChatId(kernelChatId);
+  if (chatId === undefined) return notReady('unsupported_chat', `'${kernelChatId}' is not a Telegram chat id`);
   if (chatId > 0) {
-    return notReady('unsupported_conversation', 'a private chat with the bot cannot be moderated; a facilitation runs in a group');
+    return notReady('unsupported_chat', 'a private chat with the bot cannot be moderated; a moderation runs in a group');
   }
   const name = bot.username ? `@${bot.username}` : `bot ${String(bot.botId)}`;
   let isActivated: boolean;
@@ -146,9 +146,9 @@ export function createTelegramMeetingSource(
 ): MeetingSourceProvider {
   return {
     channelType: TELEGRAM_CHANNEL_TYPE,
-    async snapshot(conversationId, opts): Promise<SessionCapabilitySnapshot | undefined> {
+    async snapshot(kernelChatId, opts): Promise<SessionCapabilitySnapshot | undefined> {
       const bot = lookup(opts.asChannelKey?.trim().toLowerCase());
-      const chatId = parseChatId(conversationId);
+      const chatId = parseChatId(kernelChatId);
       if (!bot || chatId === undefined || chatId > 0) return undefined;
       try {
         if (!(await bot.pairingStore.getGroupActivation(chatId))) return undefined;
@@ -159,7 +159,7 @@ export function createTelegramMeetingSource(
       }
       return {
         channelType: TELEGRAM_CHANNEL_TYPE,
-        conversationId,
+        chatId: kernelChatId,
         ...(opts.sessionRef !== undefined ? { sessionRef: opts.sessionRef } : {}),
         modality: 'chat',
         inputs: ['text', 'card_answers'],

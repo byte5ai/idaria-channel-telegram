@@ -14,8 +14,8 @@
  * cards as numbered text. Nothing else is attached: no buttons, no reactions,
  * no footers, no follow-up lists. The only declared decoration this channel
  * renders is the AI disclosure line, which already is part of `answer.text`
- * according to the operator's frequency setting (#2087). Everything an
- * answer carries beyond that (verifier badge, consulted agents, disclaimer,
+ * according to the administrator's frequency setting (#2087). Everything an
+ * answer carries beyond that (fact-check badge, consulted agents, disclaimer,
  * follow-ups) stays in the structured answer.
  *
  * The installation's own bot is shared: several agents answer through it
@@ -63,7 +63,7 @@ export interface EmissionRecord {
 }
 
 export interface SpeakerHistoryReader extends SpeakerHistoryStore {
-  hydrate?(conversationKey: string): Promise<void>;
+  hydrate?(chatKey: string): Promise<void>;
 }
 
 export interface TelegramEmitterOptions {
@@ -111,11 +111,11 @@ export class TelegramEmitter {
     const speaker = 'agent';
     this.assertDecorationsDeclared();
 
-    const conversationKey = conversationKeyOf(chatId);
-    await this.opts.speakerHistory.hydrate?.(conversationKey);
+    const chatKey = chatKeyOf(chatId);
+    await this.opts.speakerHistory.hydrate?.(chatKey);
     const text = renderPlainAnswer(answer, {
       nativeIdentity: this.opts.nativeIdentity === true,
-      conversationKey,
+      chatKey,
       speakerHistory: this.opts.speakerHistory,
     });
     await this.sendText(chatId, text, speaker);
@@ -124,7 +124,7 @@ export class TelegramEmitter {
   }
 
   /**
-   * A message the kernel posts on an agent's behalf (conversation or targeted
+   * A message the kernel posts on an agent's behalf (chat or targeted
    * send): the bot IS that agent's identity, so the text goes out as it is,
    * with no name line. Returns the Bot API `message_id` of the text (of its
    * last part when it was split: that is where a question ends), which a
@@ -342,7 +342,7 @@ export function isEntityParseError(message: string): boolean {
   return /can'?t parse entities|can'?t find end of the entity|unsupported start tag|unexpected end tag/i.test(message);
 }
 
-export function conversationKeyOf(chatId: number): string {
+export function chatKeyOf(chatId: number): string {
   return `telegram:${String(chatId)}`;
 }
 

@@ -6,15 +6,15 @@
  *
  * Substantially smaller than the Teams shim: Telegram does not consume
  * RunTracePayload (no run-trace panel rendering), TopicDetector (deferred —
- * v1 passes history straight to the orchestrator), Adaptive-Card config,
+ * v1 passes history straight to the agent), Adaptive-Card config,
  * or SSO machinery (Telegram has no OBO flow — calendar tools surface
  * `sso_unavailable`).
  *
  * Post-S+7.5 cut: `ChatAgent.chat(…)` returns `SemanticAnswer` from
  * `@idaria/channel-sdk`; ChatTurnResult + DiagramAttachment /
- * FollowUpOption / PendingUserChoice / PendingSlotCard / VerifierResultSummary
+ * FollowUpOption / PendingClarifyingQuestion / PendingSlotCard / FactCheckResultSummary
  * shims are gone. Structural mirror covers only what Telegram still needs
- * from the kernel: ChatParticipants, TurnContext, ConversationHistory, and
+ * from the kernel: ChatParticipants, TurnContext, ChatHistory, and
  * the input-side `ChatTurnInput`.
  */
 import type {
@@ -26,6 +26,7 @@ import type {
   ScopeId,
   SemanticAnswer,
 } from '@idaria/channel-sdk';
+import type { Speaker } from '@idaria/plugin-api';
 
 export type {
   SdkFollowUpOption as FollowUpOption,
@@ -80,22 +81,19 @@ export interface TurnContextModule {
 }
 
 // ---------------------------------------------------------------------------
-// Conversation history — mirror of src/services/conversationHistory.ts
+// Chat history — mirror of src/services/chatHistory.ts
 // ---------------------------------------------------------------------------
 
 /**
- * Who gave a replayed answer: the agent speaker the kernel stamped on it.
- * Structural mirror of the agent `Speaker` of `@idaria/plugin-api`, the shape
- * `PriorTurn.speaker` of `@idaria/channel-sdk` 0.6.0 takes.
+ * Who gave a replayed answer: the speaker the kernel stamped on it. The
+ * `Speaker` of `@idaria/plugin-api`, the type `PriorTurn.speaker` and the SDK's
+ * `ChatHistoryTurn.speaker` take (`@idaria/channel-sdk` 0.6.0 and later), so
+ * the SDK's `InMemoryChatHistoryStore` fits this store contract. The bot only
+ * records agent speakers; a system notice is never kept in the history.
  */
-export interface ReplayedAnswerSpeaker {
-  readonly kind: 'agent';
-  readonly agentId: string;
-  readonly slug: string;
-  readonly displayName: string;
-}
+export type ReplayedAnswerSpeaker = Speaker;
 
-export interface ConversationTurn {
+export interface ChatHistoryTurn {
   userMessage: string;
   assistantAnswer: string;
   /**
@@ -113,9 +111,9 @@ export interface PendingTopicDecision {
   askedAt: number;
 }
 
-export interface ConversationHistoryStore {
-  get(scope: string): ConversationTurn[];
-  append(scope: string, turn: ConversationTurn): void;
+export interface ChatHistoryStore {
+  get(scope: string): ChatHistoryTurn[];
+  append(scope: string, turn: ChatHistoryTurn): void;
   resetTurns(scope: string): void;
   markPending(scope: string, pending: PendingTopicDecision): void;
   getPending(scope: string): PendingTopicDecision | undefined;
@@ -133,7 +131,7 @@ export interface ConversationHistoryStore {
  *
  * A shim rather than a re-export for the same reason everything else in this
  * file is one: the plugin is versioned independently of the kernel and installs
- * against whatever `@idaria/channel-sdk` a deployment already ships. A named
+ * against whatever `@idaria/channel-sdk` an instance already ships. A named
  * import of `TurnOrigin` would make this package fail to build against every
  * SDK released before the type existed; a structural mirror keeps the object
  * assignable the moment the kernel's `ChatTurnInput.origin` lands, and inert
@@ -144,23 +142,23 @@ export interface ConversationHistoryStore {
  * only field that needed mirroring is the envelope.
  *
  * Telegram never fills `container`: the Bot API has no notion of an enclosing
- * workspace. A supergroup is a conversation, not a team, so the field stays
+ * workspace. A supergroup is a chat, not a team, so the field stays
  * absent and such a turn reaches its channel tier only — never a team tier
  * shared with another chat. See `telegramTurnOrigin` in telegramBot.ts.
  */
 export interface TurnOriginShim {
   /** Plugin/channel type token. Always `'telegram'` from this package. */
   readonly channelType: string;
-  /** Conversation scope of the turn — the existing #575 type. */
+  /** Chat scope of the turn — the existing #575 type. */
   readonly scope: ScopeId;
   /** Enclosing container when the platform supplies one. Telegram: never. */
   readonly container?: { readonly kind: 'team' | 'tenant'; readonly id: string };
   /** Speaking person — the existing #333 type. Audit only, not the axis key. */
   readonly principal?: Principal;
   /** Group or direct, as Telegram reports it (the chat type). */
-  readonly conversationType?: 'direct' | 'group';
-  /** The Bot API chat id, as subscriptions and posts address the conversation. */
-  readonly channelConversationId?: string;
+  readonly chatType?: 'direct' | 'group';
+  /** The Bot API chat id, as subscriptions and posts address the chat. */
+  readonly channelChatId?: string;
   /** The Bot API `message_id` this turn answers. */
   readonly messageId?: string;
   /**
@@ -196,7 +194,7 @@ export interface ChatTurnInput {
   userTimeZone?: string;
   /**
    * S+7.7+ — inbound attachments. Telegram populates `bytesBase64` for
-   * image kinds (after getFile + CDN download), kernel-side orchestrator
+   * image kinds (after getFile + CDN download), kernel-side agent runtime
    * builds multimodal Anthropic content[] when present.
    */
   attachments?: Array<{
@@ -212,8 +210,8 @@ export interface ChatTurnInput {
 /**
  * Channel-facing chat agent. `chat()` returns the SDK's SemanticAnswer.
  * Telegram doesn't consume `chatStream` (that's HTTP-dev-route territory),
- * so the shim omits it — the concrete kernel class (Orchestrator or
- * VerifierService) still implements both; the structural shim is narrower
+ * so the shim omits it — the concrete kernel class (AgentRuntime or
+ * FactCheckService) still implements both; the structural shim is narrower
  * than the real interface.
  */
 export interface ChatAgent {

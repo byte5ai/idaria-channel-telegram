@@ -1,5 +1,5 @@
 /**
- * byte5ai/idaria#2355 — the admin API uses the operator's idaria session, and
+ * byte5ai/idaria#2355 — the admin API uses the administrator's idaria session, and
  * only that. Cross-site writes are refused.
  */
 import { describe, it } from 'node:test';
@@ -8,13 +8,13 @@ import type { AddressInfo } from 'node:net';
 
 import express, { type Request, type Response } from 'express';
 
-import { operatorOnly } from '@idaria/channel-telegram';
+import { adminOnly } from '@idaria/channel-telegram';
 
 const COOKIE = 'idaria_session=valid';
 
-async function serve(operatorOf: Parameters<typeof operatorOnly>[0]) {
+async function serve(adminOf: Parameters<typeof adminOnly>[0]) {
   const app = express();
-  app.use(operatorOnly(operatorOf, (_req, res) => void res.json({ ok: true })));
+  app.use(adminOnly(adminOf, (_req, res) => void res.json({ ok: true })));
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((r) => server.once('listening', () => r()));
   const base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
@@ -25,13 +25,13 @@ async function serve(operatorOf: Parameters<typeof operatorOnly>[0]) {
 async function answerTo(method: string, headers: Record<string, string>): Promise<number> {
   let answered = 0;
   const res = { status: (code: number) => ((answered = code), res), json: () => res };
-  const check = operatorOnly(async () => ({ email: 'op@example.com' }), () => void (answered = 200));
+  const check = adminOnly(async () => ({ email: 'op@example.com' }), () => void (answered = 200));
   await check({ method, headers } as unknown as Request, res as unknown as Response, () => undefined);
   return answered;
 }
 
 describe('Telegram admin auth (idaria#2355)', () => {
-  it('accepts the operator session and ignores a bearer token', async () => {
+  it('accepts the administrator session and ignores a bearer token', async () => {
     const { base, close } = await serve(async (c) => (c === COOKIE ? { email: 'op@example.com' } : null));
     try {
       assert.equal((await fetch(`${base}/x`, { headers: { cookie: COOKIE } })).status, 200);

@@ -1,5 +1,5 @@
 /**
- * idaria ADR 0449 — the admin routes run only from inside the operator check.
+ * idaria ADR 0449 — the admin routes run only from inside the administrator check.
  */
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
@@ -36,7 +36,7 @@ async function withAdmin(
       pairingStore,
       pairingTokens: { ttl: 1000, listMetadata: () => (calls.push('listPairings'), []) } as unknown as TelegramAdminRouterDeps['pairingTokens'],
       identity: { username: 'example_bot', id: 1 },
-      operatorOf: async (cookie) => (cookie === COOKIE ? { email: 'op@example.com' } : null),
+      adminOf: async (cookie) => (cookie === COOKIE ? { email: 'op@example.com' } : null),
       webhookMode: 'webhook',
       dmPolicy: 'pairing',
     }),
@@ -60,15 +60,15 @@ const REQUESTS = [
   ['DELETE', '/bindings/groups/5'],
 ] as const;
 
-describe('Telegram admin routes run only from inside the operator check', () => {
+describe('Telegram admin routes run only from inside the administrator check', () => {
   it('the check is the only step of the router', () => {
     const router = createTelegramAdminRouter({
-      operatorOf: async () => null,
+      adminOf: async () => null,
     } as unknown as TelegramAdminRouterDeps);
     assert.equal(router.stack.length, 1);
   });
 
-  it('without an operator session nothing is served', async () => {
+  it('without an administrator session nothing is served', async () => {
     await withAdmin((_req, _res, next) => next(), async (base, calls) => {
       for (const [method, path] of REQUESTS) {
         assert.equal((await fetch(`${base}${path}`, { method })).status, 401, `${method} ${path}`);
@@ -94,7 +94,7 @@ describe('Telegram admin routes run only from inside the operator check', () => 
     });
   });
 
-  it('a signed-in operator is served', async () => {
+  it('a signed-in administrator is served', async () => {
     await withAdmin((_req, _res, next) => next(), async (base, calls) => {
       const res = await fetch(`${base}/bindings/dm`, { headers: { cookie: COOKIE } });
       assert.equal(res.status, 200);

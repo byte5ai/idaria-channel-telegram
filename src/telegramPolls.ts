@@ -200,7 +200,7 @@ export class TelegramPollStore {
 
 /**
  * The step a kernel poll id belongs to: everything before the last `:`. The
- * facilitator names a poll `<stepId>:<round>` (a runoff is the same step in a
+ * moderator names a poll `<stepId>:<round>` (a runoff is the same step in a
  * new round). Undefined when the id has no such part.
  */
 export function stepOfPollId(pollId: string): string | undefined {

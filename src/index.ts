@@ -33,7 +33,7 @@ export {
   TELEGRAM_DECORATION_CHANNEL,
   TelegramEmitter,
   type AnswerDelivery,
-  conversationKeyOf,
+  chatKeyOf,
   isEntityParseError,
   type EmissionRecord,
   type TelegramEmitterOptions,
@@ -69,17 +69,17 @@ export { PersistentSpeakerHistoryStore } from './speakerHistory.js';
 export { BOT_COMMANDS, registerBotCommands } from './botCommands.js';
 export { resolveAgentForTurn, type AgentResolution, type ChannelRouteLookup } from './agentResolution.js';
 export {
-  TelegramConversationMessages,
+  TelegramChatMessages,
   isOwnBotKey,
   telegramBotKey,
-  type TelegramConversationMessageSink,
-} from './conversationMessages.js';
+  type TelegramChatMessageSink,
+} from './chatMessages.js';
 export {
-  TELEGRAM_CONVERSATION_SEND_CAPABILITIES,
+  TELEGRAM_CHAT_SEND_CAPABILITIES,
   TELEGRAM_REACTION_EMOJI,
   TELEGRAM_SEND_CAPABILITIES,
   classifyPostError,
-  createTelegramConversationSend,
+  createTelegramChatSend,
   createTelegramTargetedSend,
   type TelegramBotLookup,
   type TelegramSendDeps,
@@ -93,9 +93,9 @@ export {
   type TelegramRoutineTurn,
 } from './telegramRoutines.js';
 export {
-  TelegramConversationRosterProvider,
-  type TelegramConversationRosterDeps,
-} from './conversationRoster.js';
+  TelegramChatRosterProvider,
+  type TelegramChatRosterDeps,
+} from './chatRoster.js';
 
 export {
   createTelegramAgentBotsRouter,
@@ -168,7 +168,7 @@ export {
 
 export {
   createTelegramAdminRouter,
-  operatorOnly,
+  adminOnly,
   type TelegramAdminRouterDeps,
 } from './adminRouter.js';
 export { dropStoredAdminToken, mountTelegramAdmin, type TelegramAdminMountDeps } from './adminMount.js';

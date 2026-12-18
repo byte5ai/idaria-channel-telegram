@@ -21,7 +21,7 @@
  * fire-and-forget; a failure never breaks the update that carried it.
  */
 
-import type { ChannelUserRef, ConversationMembershipEvent } from '@idaria/channel-sdk';
+import type { ChannelUserRef, ChatMembershipEvent } from '@idaria/channel-sdk';
 
 import type { TelegramChat, TelegramUser } from './telegramBot.js';
 
@@ -34,7 +34,7 @@ const CHANNEL_ID_PLACEHOLDER = 'de.byte5.channel.telegram';
 
 type Direction = 'joined' | 'left' | 'bot_added';
 
-export type MembershipEventSink = (event: ConversationMembershipEvent) => void;
+export type MembershipEventSink = (event: ChatMembershipEvent) => void;
 
 export class TelegramMembershipEvents {
   private readonly lastEmitted = new Map<string, { readonly direction: Direction; readonly at: number }>();
@@ -88,7 +88,7 @@ export class TelegramMembershipEvents {
     chatId: number,
     users: readonly TelegramUser[],
     direction: Direction,
-    event: ConversationMembershipEvent,
+    event: ChatMembershipEvent,
   ): void {
     if (!this.send(event)) return;
     const at = this.now();
@@ -102,7 +102,7 @@ export class TelegramMembershipEvents {
     }
   }
 
-  private send(event: ConversationMembershipEvent): boolean {
+  private send(event: ChatMembershipEvent): boolean {
     try {
       this.emit(event);
       return true;
@@ -130,8 +130,8 @@ function base(chat: TelegramChat, members: readonly ChannelUserRef[], date: numb
   return {
     channelId: CHANNEL_ID_PLACEHOLDER,
     channelType: 'telegram',
-    conversationId: String(chat.id),
-    conversationType: 'group' as const,
+    chatId: String(chat.id),
+    chatType: 'group' as const,
     members,
     occurredAt: new Date(date * 1000).toISOString(),
   };

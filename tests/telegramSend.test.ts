@@ -1,6 +1,6 @@
 /**
  * What the plugin hands the kernel to post for agents (spec 2042 criterion 30):
- * the conversation and targeted send providers declare only what they do, post
+ * the chat and targeted send providers declare only what they do, post
  * as exactly this bot, and return unreachability instead of throwing.
  */
 import { describe, it } from 'node:test';
@@ -9,11 +9,11 @@ import { strict as assert } from 'node:assert';
 import { InMemorySpeakerHistoryStore } from '@idaria/channel-sdk';
 import {
   PairingStore,
-  TELEGRAM_CONVERSATION_SEND_CAPABILITIES,
+  TELEGRAM_CHAT_SEND_CAPABILITIES,
   TELEGRAM_REACTION_EMOJI,
   TELEGRAM_SEND_CAPABILITIES,
   TelegramEmitter,
-  createTelegramConversationSend,
+  createTelegramChatSend,
   createTelegramTargetedSend,
   type DmPolicy,
 } from '@idaria/channel-telegram';
@@ -53,7 +53,7 @@ async function rig(opts: { dmPolicy?: DmPolicy; activate?: boolean; failWith?: s
     api,
     files,
     pairingStore,
-    conversation: createTelegramConversationSend(lookup),
+    chat: createTelegramChatSend(lookup),
     targeted: createTelegramTargetedSend(lookup),
   };
 }
@@ -61,38 +61,38 @@ async function rig(opts: { dmPolicy?: DmPolicy; activate?: boolean; failWith?: s
 const texts = (r: Awaited<ReturnType<typeof rig>>): string[] => r.api.sent.map((s) => String(s.params['text']));
 
 describe('declared capabilities', () => {
-  it('declare the own identity, and reactions and native polls on the conversation send: no card, no mentions, no AI label', () => {
+  it('declare the own identity, and reactions and native polls on the chat send: no card, no mentions, no AI label', () => {
     assert.deepEqual({ ...TELEGRAM_SEND_CAPABILITIES }, { asChannelKey: true });
-    assert.deepEqual({ ...TELEGRAM_CONVERSATION_SEND_CAPABILITIES }, { asChannelKey: true, reactions: true, poll: true });
+    assert.deepEqual({ ...TELEGRAM_CHAT_SEND_CAPABILITIES }, { asChannelKey: true, reactions: true, poll: true });
   });
 
   it('the providers declare exactly that, so the kernel posts a card (and a poll in a DM) as text itself', async () => {
     const r = await rig();
-    assert.deepEqual({ ...r.conversation.supports }, { asChannelKey: true, reactions: true, poll: true });
-    assert.equal(typeof r.conversation.react, 'function', 'reactions are declared because react is implemented');
+    assert.deepEqual({ ...r.chat.supports }, { asChannelKey: true, reactions: true, poll: true });
+    assert.equal(typeof r.chat.react, 'function', 'reactions are declared because react is implemented');
     assert.deepEqual({ ...r.targeted.supports }, { asChannelKey: true });
   });
 });
 
-describe('conversation send', () => {
-  it('posts the text as this bot and returns the message id and the conversation', async () => {
+describe('chat send', () => {
+  it('posts the text as this bot and returns the message id and the chat', async () => {
     const r = await rig();
-    const out = await r.conversation.sendToConversation(String(GROUP), { text: 'Kurzer Stand: alles grün.' }, { asChannelKey: BOT_KEY });
-    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', conversationId: String(GROUP) });
+    const out = await r.chat.sendToChat(String(GROUP), { text: 'Kurzer Stand: alles grün.' }, { asChannelKey: BOT_KEY });
+    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', chatId: String(GROUP) });
     assert.deepEqual(texts(r), ['Kurzer Stand: alles grün.']);
   });
 
   it('accepts the bot key in any case, and no key at all', async () => {
     const r = await rig();
     for (const key of [BOT_KEY, BOT_KEY.toUpperCase(), undefined]) {
-      const out = await r.conversation.sendToConversation(String(GROUP), { text: 'x' }, key ? { asChannelKey: key } : undefined);
+      const out = await r.chat.sendToChat(String(GROUP), { text: 'x' }, key ? { asChannelKey: key } : undefined);
       assert.equal(out.outcome, 'delivered');
     }
   });
 
   it('never posts as another identity: a foreign key is unreachable and nothing goes out', async () => {
     const r = await rig();
-    const out = await r.conversation.sendToConversation(String(GROUP), { text: 'x' }, { asChannelKey: 'tg:4242' });
+    const out = await r.chat.sendToChat(String(GROUP), { text: 'x' }, { asChannelKey: 'tg:4242' });
     assert.equal(out.outcome, 'unreachable');
     assert.equal(out.outcome === 'unreachable' && out.code, 'not_permitted');
     assert.equal(r.api.sent.length, 0);
@@ -100,33 +100,33 @@ describe('conversation send', () => {
 
   it('a group the bot is not activated in, and a non-Telegram id, are unreachable', async () => {
     const r = await rig({ activate: false });
-    const a = await r.conversation.sendToConversation(String(GROUP), { text: 'x' });
+    const a = await r.chat.sendToChat(String(GROUP), { text: 'x' });
     assert.equal(a.outcome === 'unreachable' && a.code, 'not_permitted');
-    const b = await r.conversation.sendToConversation('19:abc@thread.tacv2', { text: 'x' });
+    const b = await r.chat.sendToChat('19:abc@thread.tacv2', { text: 'x' });
     assert.equal(b.outcome === 'unreachable' && b.code, 'no_binding');
     assert.equal(r.api.sent.length, 0);
   });
 
   it('a Bot API failure is returned, never thrown', async () => {
     const forbidden = await rig({ failWith: 'Telegram API sendMessage failed: Forbidden: bot was kicked (code=403)' });
-    const a = await forbidden.conversation.sendToConversation(String(GROUP), { text: 'x' });
+    const a = await forbidden.chat.sendToChat(String(GROUP), { text: 'x' });
     assert.equal(a.outcome === 'unreachable' && a.code, 'not_permitted');
     const gone = await rig({ failWith: 'Telegram API sendMessage failed: Bad Request: chat not found (code=400)' });
-    const b = await gone.conversation.sendToConversation(String(GROUP), { text: 'x' });
+    const b = await gone.chat.sendToChat(String(GROUP), { text: 'x' });
     assert.equal(b.outcome === 'unreachable' && b.code, 'no_binding');
     const other = await rig({ failWith: 'boom' });
-    const c = await other.conversation.sendToConversation(String(GROUP), { text: 'x' });
+    const c = await other.chat.sendToChat(String(GROUP), { text: 'x' });
     assert.equal(c.outcome === 'unreachable' && c.code, 'channel_error');
   });
 });
 
 describe('a card or poll that arrives anyway is refused, nothing half posted', () => {
-  it('conversation and targeted send both answer channel_error and post nothing (a bot without a poll store posts no poll)', async () => {
+  it('chat and targeted send both answer channel_error and post nothing (a bot without a poll store posts no poll)', async () => {
     const r = await rig();
     const card = { cardId: 'c', title: 't', questions: [{ id: 'q', kind: 'single_choice' as const, label: 'x', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }] };
     const poll = { pollId: 'p', question: 'q', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] };
     for (const message of [{ text: 'x', card }, { text: 'x', poll }]) {
-      const a = await r.conversation.sendToConversation(String(GROUP), message);
+      const a = await r.chat.sendToChat(String(GROUP), message);
       assert.equal(a.outcome === 'unreachable' && a.code, 'channel_error');
       const b = await r.targeted.sendToUser({ principalId: 'user:telegram-chat:9' }, message);
       assert.equal(b.outcome === 'unreachable' && b.code, 'channel_error');
@@ -136,18 +136,18 @@ describe('a card or poll that arrives anyway is refused, nothing half posted', (
 
   it('the text the kernel made of a card is posted as it is, and its Telegram message_id is the question a reply points at', async () => {
     const r = await rig();
-    const out = await r.conversation.sendToConversation(String(GROUP), { text: 'Budget\n\n1) Klein\n2) Groß' });
-    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', conversationId: String(GROUP) });
+    const out = await r.chat.sendToChat(String(GROUP), { text: 'Budget\n\n1) Klein\n2) Groß' });
+    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', chatId: String(GROUP) });
     assert.equal(r.api.sent[0]?.params['reply_markup'], undefined, 'no buttons');
     assert.match(texts(r)[0] ?? '', /1\) Klein/);
   });
 });
 
 describe('targeted send (a DM to one person)', () => {
-  it('posts to the private chat of `user:telegram-chat:<id>` and reports that chat as the conversation', async () => {
+  it('posts to the private chat of `user:telegram-chat:<id>` and reports that chat as the chat', async () => {
     const r = await rig();
     const out = await r.targeted.sendToUser({ principalId: 'user:telegram-chat:4711' }, { text: 'Kurze Rückfrage.' }, { asChannelKey: BOT_KEY });
-    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', conversationId: '4711' });
+    assert.deepEqual(out, { outcome: 'delivered', messageId: '1', chatId: '4711' });
     assert.equal(r.api.sent[0]?.params['chat_id'], 4711);
   });
 
@@ -172,7 +172,7 @@ describe('targeted send (a DM to one person)', () => {
   });
 
   it('first contact impossible and a blocked bot are told apart; a foreign identity is refused', async () => {
-    const first = await rig({ failWith: "Telegram API sendMessage failed: Forbidden: bot can't initiate conversation with a user (code=403)" });
+    const first = await rig({ failWith: "Telegram API sendMessage failed: Forbidden: bot can't initiate chat with a user (code=403)" });
     const a = await first.targeted.sendToUser({ principalId: 'user:telegram-chat:9' }, { text: 'x' });
     assert.equal(a.outcome === 'unreachable' && a.code, 'app_not_installed');
     const blocked = await rig({ failWith: 'Telegram API sendMessage failed: Forbidden: bot was blocked by the user (code=403)' });
@@ -186,8 +186,8 @@ describe('targeted send (a DM to one person)', () => {
 });
 
 describe('reactions (spec 2043 §5.14): a thumbs-up instead of an echo', () => {
-  const ack = (r: Awaited<ReturnType<typeof rig>>, conversationId: string, messageId: string, asChannelKey = BOT_KEY) =>
-    r.conversation.react!(conversationId, messageId, 'acknowledge', { asChannelKey });
+  const ack = (r: Awaited<ReturnType<typeof rig>>, chatId: string, messageId: string, asChannelKey = BOT_KEY) =>
+    r.chat.react!(chatId, messageId, 'acknowledge', { asChannelKey });
 
   it('acknowledge is Telegram\'s 👍', () => {
     assert.deepEqual({ ...TELEGRAM_REACTION_EMOJI }, { acknowledge: '👍' });
@@ -195,7 +195,7 @@ describe('reactions (spec 2043 §5.14): a thumbs-up instead of an echo', () => {
 
   it('sets the reaction with setMessageReaction on the message the inbound event named, and posts nothing', async () => {
     const r = await rig();
-    // inbound events report conversationId = String(chat.id), messageId = String(message_id)
+    // inbound events report chatId = String(chat.id), messageId = String(message_id)
     const out = await ack(r, String(GROUP), '321');
     assert.deepEqual(out, { outcome: 'reacted' });
     assert.deepEqual(r.api.reactions, [{ chat_id: GROUP, message_id: 321, reaction: [{ type: 'emoji', emoji: '👍' }] }]);
@@ -216,7 +216,7 @@ describe('reactions (spec 2043 §5.14): a thumbs-up instead of an echo', () => {
     }
     // A missing key (or no options at all) never falls back to the installation's bot.
     for (const opts of [{}, { asChannelKey: undefined }, undefined]) {
-      const out = await r.conversation.react!(String(GROUP), '5', 'acknowledge', opts as never);
+      const out = await r.chat.react!(String(GROUP), '5', 'acknowledge', opts as never);
       assert.equal(out.outcome === 'unreachable' && out.code, 'not_permitted');
     }
     assert.equal(r.api.reactions.length, 0);

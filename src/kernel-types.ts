@@ -26,6 +26,7 @@ import type {
   ScopeId,
   SemanticAnswer,
 } from '@idaria/channel-sdk';
+import type { Speaker } from '@idaria/plugin-api';
 
 export type {
   SdkFollowUpOption as FollowUpOption,
@@ -84,16 +85,13 @@ export interface TurnContextModule {
 // ---------------------------------------------------------------------------
 
 /**
- * Who gave a replayed answer: the agent speaker the kernel stamped on it.
- * Structural mirror of the agent `Speaker` of `@idaria/plugin-api`, the shape
- * `PriorTurn.speaker` of `@idaria/channel-sdk` 0.6.0 takes.
+ * Who gave a replayed answer: the speaker the kernel stamped on it. The
+ * `Speaker` of `@idaria/plugin-api`, the type `PriorTurn.speaker` and the SDK's
+ * `ChatHistoryTurn.speaker` take (`@idaria/channel-sdk` 0.6.0 and later), so
+ * the SDK's `InMemoryChatHistoryStore` fits this store contract. The bot only
+ * records agent speakers; a system notice is never kept in the history.
  */
-export interface ReplayedAnswerSpeaker {
-  readonly kind: 'agent';
-  readonly agentId: string;
-  readonly slug: string;
-  readonly displayName: string;
-}
+export type ReplayedAnswerSpeaker = Speaker;
 
 export interface ChatHistoryTurn {
   userMessage: string;

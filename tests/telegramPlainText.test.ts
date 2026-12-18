@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 import {
+  PENDING_INTERACTIVE_TTL_MS,
   REMOVED_DECORATIONS,
   admitDecorations,
   decorationsFor,
@@ -217,7 +218,49 @@ describe('criterion 30 — choosing an agent and answering a question work throu
     await h.bot.handleUpdate(privateText('Termin', 9));
     assert.equal(texts(h)[0], 'Wann?\n1) Mo 10:00');
     await h.bot.handleUpdate(privateText('1', 9));
-    assert.equal(h.turns[1]?.userMessage, 'Bitte buche den Slot s1 (Mo 10:00).');
+    assert.equal(
+      h.turns[1]?.userMessage,
+      'Bitte diesen Termin buchen: Mo 10:00. Nutze book_meeting mit slotId="s1" und leite einen sinnvollen Betreff aus dem vorherigen Kontext ab.',
+      'the same text the SDK sends for a picked slot in every text channel',
+    );
+  });
+
+  it('resolves a typed pick for as long as the SDK keeps the question, and not after', async () => {
+    let clock = Date.now();
+    const h = harness({ now: () => clock });
+    const ask = (): void => {
+      h.answers.push({
+        text: '',
+        speaker: speakerA,
+        interactive: {
+          kind: 'choice',
+          question: 'Wie nach Graz?',
+          options: [
+            { label: 'Zug', value: 'Train' },
+            { label: 'Flug', value: 'Flight' },
+            { label: 'Auto', value: 'Own car' },
+          ],
+        },
+      });
+    };
+
+    ask();
+    await h.bot.handleUpdate(privateText('Graz', 9));
+    clock += 11 * 60 * 1000;
+    await h.bot.handleUpdate(privateText('2', 9));
+    assert.equal(h.turns[1]?.userMessage, 'Flight', 'eleven minutes later the number is still the pick');
+
+    ask();
+    await h.bot.handleUpdate(privateText('Graz', 9));
+    clock += PENDING_INTERACTIVE_TTL_MS - 1;
+    await h.bot.handleUpdate(privateText('flug', 9));
+    assert.equal(h.turns[3]?.userMessage, 'Flight', 'a label just inside the lifetime resolves too');
+
+    ask();
+    await h.bot.handleUpdate(privateText('Graz', 9));
+    clock += PENDING_INTERACTIVE_TTL_MS + 1;
+    await h.bot.handleUpdate(privateText('2', 9));
+    assert.equal(h.turns[5]?.userMessage, '2', 'past the lifetime the reply is an ordinary message');
   });
 
   it('answers a tap on a button from an older version in words, without a turn', async () => {

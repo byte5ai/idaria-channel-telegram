@@ -114,7 +114,8 @@ answers it.
 **Which key a selection hangs on.** The kernel stores `/agent` selections at the
 key the resolver is called with, plus the sender's principal. The bot probes
 the chat id, `@<bot_username>` and the bare username (all with the sender's
-principal and language, `de`/`en` from Telegram's `language_code`) and uses the
+principal and language, `de`/`en` from the language of the message, else from
+Telegram's `language_code`) and uses the
 key where something is actually decided: an agent's own bot wins, then a
 selection or binding (chat before bot), then the instance's default-agent
 table, which every key reports alike and which therefore never shadows a
@@ -129,6 +130,18 @@ When no agent may answer a turn (agent disabled, not available to you, nothing
 bound) the kernel says why in a `system` notice and the plugin posts it. It is
 never an agent's answer, and there is no fallback agent.
 
+**A failed turn.** The person gets a fixed notice, never the error itself (that
+goes to the server log). With a kernel that rejects `chat()` with a branded
+`ChatTurnError` (idaria ADR 0404) the notice names where the turn stopped (the
+language model, a limit, or the system), says that no action of the request was
+completed, and ends with `Reference: <id>`: the id the kernel's `turn failed`
+log line and the web chat's support id show. Any other failure gets the notice
+for its kind (model unreachable, answer not delivered, generic). The notice,
+the pace acknowledgement, the notice for a file the bot cannot read and the
+kernel's routing notices are in the language
+the person wrote in (German or English); the Telegram client language decides
+only when the message shows no language (a name, a number, a link).
+
 ### What answers look like
 
 Plain text, like a colleague's message.
@@ -142,7 +155,11 @@ Plain text, like a colleague's message.
 - **Notices** from the kernel (agent unavailable, selection confirmed) are plain
   system text, never under an agent's name.
 - **Questions with options** arrive as a numbered list. Reply with the number
-  or the label.
+  or the label within up to 24 hours (the channel SDK's lifetime for a shown
+  question, the same as in Slack and WhatsApp). The question is kept in memory
+  only, so a restart or plugin update drops it. Your next text message after
+  the question answers it or moves on, and a later reply is an ordinary
+  message.
 - **Not sent:** buttons, follow-up lists, 👀 reactions, verifier badges, consulted
   footers, disclaimers. They are not declared decorations for Telegram in the
   SDK's registry. The AI disclosure line is part of the text and follows the

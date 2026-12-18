@@ -13,7 +13,10 @@ import {
   failureNoticeText,
   isEntityParseError,
   markdownToTelegramHtml,
+  messageLocale,
   splitForTelegram,
+  turnFailedNoticeText,
+  turnFailureOf,
 } from '@idaria/channel-telegram';
 
 import { harness, privateText, speakerA } from './fakes.js';
@@ -139,6 +142,87 @@ describe('#2000 — a failed turn', () => {
   });
 });
 
+/** What a kernel with the non-stream failure contract rejects `chat()` with. */
+function chatTurnError(stage: string, correlationId?: string): Error {
+  return Object.assign(
+    new Error(`The turn failed (stage ${stage}${correlationId ? `, reference ${correlationId}` : ''}).`),
+    {
+      name: 'ChatTurnError',
+      code: 'idaria.chat_turn_error',
+      stage,
+      ...(correlationId ? { correlationId } : {}),
+      cause: new Error('401 Incorrect API key provided sk-invalid'),
+    },
+  );
+}
+
+const REF = '5d07036d-7c1a-4f7e-9d0a-2b9b3f0c1e11';
+
+describe('a branded turn failure', () => {
+  it('names the model stage and ends with the reference', async () => {
+    const h = harness({ chatAgent: { chat: async () => { throw chatTurnError('model', REF); } } as never });
+    const update = privateText('Can you tell me by when I have to submit my November travel expenses?');
+    (update.message!.from as { language_code?: string }).language_code = 'en';
+    await h.bot.handleUpdate(update);
+    const [notice] = texts(h);
+    assert.equal(notice, turnFailedNoticeText({ stage: 'model', correlationId: REF }, 'en'));
+    assert.match(String(notice), /language model/);
+    assert.ok(String(notice).endsWith(`\nReference: ${REF}`));
+    assert.doesNotMatch(String(notice), /sk-invalid|401/);
+  });
+
+  it('reads the stage and a plain reference by shape only', () => {
+    assert.deepEqual(turnFailureOf(chatTurnError('limit', REF)), { stage: 'limit', correlationId: REF });
+    assert.deepEqual(turnFailureOf(chatTurnError('later-stage', REF)), { stage: 'internal', correlationId: REF });
+    assert.deepEqual(turnFailureOf(chatTurnError('model')), { stage: 'model' });
+    assert.deepEqual(turnFailureOf(chatTurnError('model', 'x y <b>')), { stage: 'model' });
+    const noStage = Object.assign(new Error('failed'), { code: 'idaria.chat_turn_error', correlationId: REF });
+    assert.deepEqual(turnFailureOf(noStage), { stage: 'internal', correlationId: REF });
+    assert.equal(turnFailureOf(new Error('The turn failed (stage model).')), undefined);
+    assert.equal(turnFailureOf(undefined), undefined);
+    for (const locale of ['de', 'en'] as const) {
+      for (const stage of ['model', 'limit', 'internal'] as const) {
+        assert.doesNotMatch(turnFailedNoticeText({ stage }, locale), /\.\.|\n/);
+      }
+    }
+    assert.ok(turnFailedNoticeText({ stage: 'internal', correlationId: REF }, 'de').endsWith(`\nReferenz: ${REF}`));
+  });
+});
+
+describe('the language of the failure notice', () => {
+  const failing = { chat: async () => { throw chatTurnError('model', REF); } } as never;
+
+  it('follows a German message from an English client', async () => {
+    const h = harness({ chatAgent: failing });
+    const update = privateText('Kannst du mir sagen, bis wann ich die Reisekosten für November einreichen muss?');
+    (update.message!.from as { language_code?: string }).language_code = 'en';
+    await h.bot.handleUpdate(update);
+    assert.equal(texts(h)[0], turnFailedNoticeText({ stage: 'model', correlationId: REF }, 'de'));
+  });
+
+  it('follows an English message from a German client', async () => {
+    const h = harness({ chatAgent: failing });
+    const update = privateText('Can you tell me by when I have to submit my November travel expenses?');
+    (update.message!.from as { language_code?: string }).language_code = 'de';
+    await h.bot.handleUpdate(update);
+    assert.equal(texts(h)[0], turnFailedNoticeText({ stage: 'model', correlationId: REF }, 'en'));
+  });
+
+  it('keeps the client language when the message shows none', async () => {
+    const h = harness({ chatAgent: failing });
+    const update = privateText('Reisekosten November?');
+    (update.message!.from as { language_code?: string }).language_code = 'en';
+    await h.bot.handleUpdate(update);
+    assert.equal(texts(h)[0], turnFailedNoticeText({ stage: 'model', correlationId: REF }, 'en'));
+  });
+
+  it('ignores mentions, commands and links when it reads the language', () => {
+    assert.equal(messageLocale('@the_bot /agent Mira https://example.com/the/and/is'), undefined);
+    assert.equal(messageLocale('Was ist der Stand bei der Rechnung?'), 'de');
+    assert.equal(messageLocale('What is the status of the invoice?'), 'en');
+  });
+});
+
 describe('#1999 — files the bot cannot read', () => {
   const fileMessage = (extra: Record<string, unknown>, caption?: string) => ({
     update_id: 4242,
@@ -161,6 +245,17 @@ describe('#1999 — files the bot cannot read', () => {
     assert.equal(h.turns.length, 1);
     assert.match(h.turns[0]!.userMessage, /^Prüf das bitte/);
     assert.match(h.turns[0]!.userMessage, /\[attachment could not be read: "Rechnung\.pdf" \(application\/pdf\): unsupported file\]/);
+  });
+
+  it('the notice follows the language of the caption, not the client', async () => {
+    const h = harness();
+    const update = fileMessage(
+      { document: { file_id: 'd3', file_name: 'Rechnung.pdf', mime_type: 'application/pdf' } },
+      'Kannst du die Rechnung bitte prüfen, ob der Betrag stimmt?',
+    );
+    (update.message.from as { language_code?: string }).language_code = 'en';
+    await h.bot.handleUpdate(update as never);
+    assert.match(texts(h)[0] ?? '', /Rechnung\.pdf: diesen Dateityp kann ich nicht lesen/);
   });
 
   it('a file name cannot break out of the turn note', async () => {
